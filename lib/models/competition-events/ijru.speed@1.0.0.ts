@@ -2,6 +2,7 @@ import { RSRWrongJudgeTypeError } from '../../errors.js'
 import { normaliseTally, matchMeta, roundTo, calculateTallyFactory, createMarkReducer, simpleReducer } from '../../helpers/helpers.js'
 import type { CompetitionEventModel, JudgeTypeGetter, TableDefinition } from '../types.js'
 import { ijruAverage } from '../../helpers/ijru.js'
+import { getNoScoreStatuses, noScoreStatusDefinitions } from '../../helpers/no-score.js'
 
 type Option = 'falseSwitches' | 'fallbackJudge'
 type Status = 'withinThree' | 'fallbackJudgeUsed'
@@ -39,18 +40,18 @@ export const speedJudge: JudgeTypeGetter< Option> = options => {
     name: 'Speed',
     markDefinitions: fieldDefinitions,
     tallyDefinitions: fieldDefinitions,
-    statusDefinitions: [],
+    statusDefinitions: noScoreStatusDefinitions,
     createMarkReducer: () => createMarkReducer(simpleReducer, fieldDefinitions),
     calculateTally: calculateTallyFactory(id, simpleReducer, fieldDefinitions),
     calculateJudgeResult: scsh => {
       if (!matchMeta(scsh.meta, { judgeTypeId: id })) throw new RSRWrongJudgeTypeError(scsh.meta.judgeTypeId, id)
       const tally = normaliseTally(fieldDefinitions, scsh.tally)
+      // a judge without a score is left out of the entry's count
+      const noScore = getNoScoreStatuses(scsh)
       return {
         meta: scsh.meta,
-        result: {
-          a: tally.step ?? 0,
-        },
-        statuses: {},
+        result: noScore != null ? {} : { a: tally.step ?? 0 },
+        statuses: noScore ?? {},
       }
     },
   }
@@ -80,18 +81,18 @@ export const speedFallbackJudge: JudgeTypeGetter<Option> = options => {
     optional: true,
     markDefinitions: fieldDefinitions,
     tallyDefinitions: fieldDefinitions,
-    statusDefinitions: [],
+    statusDefinitions: noScoreStatusDefinitions,
     createMarkReducer: () => createMarkReducer(simpleReducer, fieldDefinitions),
     calculateTally: calculateTallyFactory(id, simpleReducer, fieldDefinitions),
     calculateJudgeResult: scsh => {
       if (!matchMeta(scsh.meta, { judgeTypeId: id })) throw new RSRWrongJudgeTypeError(scsh.meta.judgeTypeId, id)
       const tally = normaliseTally(fieldDefinitions, scsh.tally)
+      // a judge without a score is left out of the entry's count
+      const noScore = getNoScoreStatuses(scsh)
       return {
         meta: scsh.meta,
-        result: {
-          a: tally.step ?? 0,
-        },
-        statuses: {},
+        result: noScore != null ? {} : { a: tally.step ?? 0 },
+        statuses: noScore ?? {},
       }
     },
   }
@@ -129,19 +130,21 @@ export const speedHeadJudge: JudgeTypeGetter<Option> = options => {
     name: 'Speed Head Judge',
     markDefinitions: fieldDefinitions,
     tallyDefinitions: fieldDefinitions,
-    statusDefinitions: [],
+    statusDefinitions: noScoreStatusDefinitions,
     createMarkReducer: () => createMarkReducer(simpleReducer, fieldDefinitions),
     calculateTally: calculateTallyFactory(id, simpleReducer, fieldDefinitions),
     calculateJudgeResult: scsh => {
       if (!matchMeta(scsh.meta, { judgeTypeId: id })) throw new RSRWrongJudgeTypeError(scsh.meta.judgeTypeId, id)
       const tally = normaliseTally(fieldDefinitions, scsh.tally)
+      const noScore = getNoScoreStatuses(scsh)
       return {
         meta: scsh.meta,
         result: {
-          a: tally.step ?? 0,
+          ...(noScore != null ? {} : { a: tally.step ?? 0 }),
+          // the head judge's deductions apply even without a count
           m: ((tally.falseStart ?? 0) + (tally.falseSwitch ?? 0)) * SpeedDed,
         },
-        statuses: {},
+        statuses: noScore ?? {},
       }
     },
   }

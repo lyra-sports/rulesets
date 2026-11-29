@@ -213,6 +213,7 @@ export function calculateTallyFactory <MarkSchema extends string, TallySchema ex
     return {
       meta: scoresheet.meta,
       tally: reducer.tally,
+      ...(scoresheet.noScore != null ? { noScore: scoresheet.noScore } : {}),
     }
   }
 }
