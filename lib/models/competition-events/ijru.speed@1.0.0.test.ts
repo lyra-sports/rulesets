@@ -247,6 +247,182 @@ void test('ijru.speed@3.0.0', async t => {
     })
   })
 
+  await t.test('calculateEntry with fallback judge', async t => {
+    const jMeta = (jId: string, jTId = 'S'): JudgeMeta => ({
+      judgeId: jId,
+      judgeTypeId: jTId,
+      entryId: '1',
+      participantId: '1',
+      competitionEvent: 'e.ijru.sp.sr.srss.1.30@1.0.0',
+    })
+    const eMeta: EntryMeta = {
+      entryId: '1',
+      participantId: '1',
+      competitionEvent: 'e.ijru.sp.sr.srss.1.30@1.0.0',
+    }
+    const options = {}
+    const panel = (steps: number[], fallback?: number, o: Record<string, unknown> = options) => [
+      ...steps.map((step, idx) => idx === 0
+        ? mod.speedHeadJudge(o).calculateJudgeResult({ meta: jMeta(`${idx + 1}`, 'Shj'), tally: { step } })
+        : mod.speedJudge(o).calculateJudgeResult({ meta: jMeta(`${idx + 1}`), tally: { step } })),
+      ...(fallback != null ? [mod.speedFallbackJudge(o).calculateJudgeResult({ meta: jMeta('fb', 'Sfb'), tally: { step: fallback } })] : []),
+    ]
+
+    await t.test('speedFallbackJudge throws on incorrect meta.judgeTypeId', () => {
+      assert.strictEqual(mod.speedFallbackJudge({}).id, 'Sfb')
+      assert.throws(
+        () => mod.speedFallbackJudge({}).calculateJudgeResult({ meta: jMeta('1', 'S'), tally: { step: 5 } }),
+        new RSRWrongJudgeTypeError('S', 'Sfb')
+      )
+    })
+
+    await t.test('ignores the fallback judge when the regular panel are within the margin', () => {
+      assert.deepStrictEqual(mod.default.calculateEntry(eMeta, panel([24, 25, 26], 80), options), {
+        meta: eMeta,
+        result: { a: 25.5, m: 0, R: 25.5 },
+        statuses: { withinThree: true, fallbackJudgeUsed: false },
+      })
+    })
+
+    await t.test('adds the fallback judge when the regular panel are not within the margin', () => {
+      // four scores: highest and lowest dropped, 15 and 17 averaged
+      assert.deepStrictEqual(mod.default.calculateEntry(eMeta, panel([10, 15, 20], 17), options), {
+        meta: eMeta,
+        result: { a: 16, m: 0, R: 16 },
+        statuses: { withinThree: true, fallbackJudgeUsed: true },
+      })
+    })
+
+    await t.test('does not use the fallback judge if it does not make the entry valid', () => {
+      assert.deepStrictEqual(mod.default.calculateEntry(eMeta, panel([10, 15, 20], 30), options), {
+        meta: eMeta,
+        result: { a: 17.5, m: 0, R: 17.5 },
+        statuses: { withinThree: false, fallbackJudgeUsed: false },
+      })
+    })
+
+    await t.test('uses the algorithm for the panel size including the fallback judge', () => {
+      // two panel judges + fallback: the two closest of the three are averaged
+      assert.deepStrictEqual(mod.default.calculateEntry(eMeta, panel([10, 20], 22), options), {
+        meta: eMeta,
+        result: { a: 21, m: 0, R: 21 },
+        statuses: { withinThree: true, fallbackJudgeUsed: true },
+      })
+    })
+
+    await t.test('the fallback judge score is optional', () => {
+      assert.strictEqual(mod.speedFallbackJudge({}).optional, true)
+      assert.notStrictEqual(mod.speedJudge({}).optional, true)
+      assert.notStrictEqual(mod.speedHeadJudge({}).optional, true)
+      // without it the entry is calculated from the regular panel alone
+      assert.deepStrictEqual(mod.default.calculateEntry(eMeta, panel([24, 25, 26]), options), {
+        meta: eMeta,
+        result: { a: 25.5, m: 0, R: 25.5 },
+        statuses: { withinThree: true },
+      })
+      assert.deepStrictEqual(mod.default.calculateEntry(eMeta, panel([10, 15, 20]), options), {
+        meta: eMeta,
+        result: { a: 17.5, m: 0, R: 17.5 },
+        statuses: { withinThree: false },
+      })
+    })
+
+    await t.test('several fallback judges are added together', () => {
+      const scores = [...panel([10, 15, 20], 16), mod.speedFallbackJudge(options).calculateJudgeResult({ meta: jMeta('fb2', 'Sfb'), tally: { step: 17 } })]
+      // five scores: 10 and 20 dropped, 15, 16 and 17 averaged
+      assert.deepStrictEqual(mod.default.calculateEntry(eMeta, scores, options), {
+        meta: eMeta,
+        result: { a: 16, m: 0, R: 16 },
+        statuses: { withinThree: true, fallbackJudgeUsed: true },
+      })
+    })
+  })
+
+  await t.test('no score', async t => {
+    const jMeta = (jId: string, jTId = 'S'): JudgeMeta => ({
+      judgeId: jId,
+      judgeTypeId: jTId,
+      entryId: '1',
+      participantId: '1',
+      competitionEvent: 'e.ijru.sp.sr.srss.1.30@1.0.0',
+    })
+    const eMeta: EntryMeta = {
+      entryId: '1',
+      participantId: '1',
+      competitionEvent: 'e.ijru.sp.sr.srss.1.30@1.0.0',
+    }
+
+    await t.test('judges leave out their count and record the reason', () => {
+      assert.deepStrictEqual(
+        mod.speedJudge({}).calculateJudgeResult({ meta: jMeta('2'), tally: { step: 12 }, noScore: { reason: 'equipment', note: 'Clicker jammed' } }),
+        { meta: jMeta('2'), result: {}, statuses: { noScore: true, noScoreReason: 'equipment', noScoreNote: 'Clicker jammed' } }
+      )
+      assert.deepStrictEqual(
+        mod.speedFallbackJudge({}).calculateJudgeResult({ meta: jMeta('4', 'Sfb'), tally: {}, noScore: { reason: 'lowConfidence' } }),
+        { meta: jMeta('4', 'Sfb'), result: {}, statuses: { noScore: true, noScoreReason: 'lowConfidence' } }
+      )
+    })
+
+    await t.test('head judge keeps deductions', () => {
+      assert.deepStrictEqual(
+        mod.speedHeadJudge({}).calculateJudgeResult({ meta: jMeta('1', 'Shj'), tally: { falseStart: 1 }, noScore: { reason: 'unableToScore' } }),
+        { meta: jMeta('1', 'Shj'), result: { m: 10 }, statuses: { noScore: true, noScoreReason: 'unableToScore' } }
+      )
+    })
+
+    await t.test('is carried from a mark scoresheet to the tally scoresheet', () => {
+      const m = markGeneratorFactory()
+      const noScore = { reason: 'source', note: 'Camera blocked' } as const
+      assert.deepStrictEqual(
+        mod.speedJudge({}).calculateTally({ meta: jMeta('2'), marks: [m('step')], noScore }),
+        { meta: jMeta('2'), tally: { step: 1 }, noScore }
+      )
+    })
+
+    await t.test('is left out of the entry rather than counted as 0', () => {
+      const scores = [
+        mod.speedHeadJudge({}).calculateJudgeResult({ meta: jMeta('1', 'Shj'), tally: { falseStart: 1 }, noScore: { reason: 'equipment' } }),
+        mod.speedJudge({}).calculateJudgeResult({ meta: jMeta('2'), tally: { step: 30 } }),
+        mod.speedJudge({}).calculateJudgeResult({ meta: jMeta('3'), tally: { step: 32 } }),
+      ]
+      assert.deepStrictEqual(mod.default.calculateEntry(eMeta, scores, {}), {
+        meta: eMeta,
+        result: { a: 31, m: 10, R: 21 },
+        statuses: { withinThree: true },
+      })
+    })
+
+    await t.test('a fallback judge without a score is not used', () => {
+      const options = {}
+      const scores = [
+        mod.speedHeadJudge(options).calculateJudgeResult({ meta: jMeta('1', 'Shj'), tally: { step: 10 } }),
+        mod.speedJudge(options).calculateJudgeResult({ meta: jMeta('2'), tally: { step: 15 } }),
+        mod.speedJudge(options).calculateJudgeResult({ meta: jMeta('3'), tally: { step: 20 } }),
+        mod.speedFallbackJudge(options).calculateJudgeResult({ meta: jMeta('4', 'Sfb'), tally: {}, noScore: { reason: 'lowConfidence' } }),
+      ]
+      assert.deepStrictEqual(mod.default.calculateEntry(eMeta, scores, options), {
+        meta: eMeta,
+        result: { a: 17.5, m: 0, R: 17.5 },
+        statuses: { withinThree: false, fallbackJudgeUsed: false },
+      })
+    })
+
+    await t.test('a fallback judge can cover for a panel judge without a score', () => {
+      const options = {}
+      const scores = [
+        mod.speedHeadJudge(options).calculateJudgeResult({ meta: jMeta('1', 'Shj'), tally: { step: 10 } }),
+        mod.speedJudge(options).calculateJudgeResult({ meta: jMeta('2'), tally: { step: 20 } }),
+        mod.speedJudge(options).calculateJudgeResult({ meta: jMeta('3'), tally: {}, noScore: { reason: 'other' } }),
+        mod.speedFallbackJudge(options).calculateJudgeResult({ meta: jMeta('4', 'Sfb'), tally: { step: 21 } }),
+      ]
+      assert.deepStrictEqual(mod.default.calculateEntry(eMeta, scores, options), {
+        meta: eMeta,
+        result: { a: 20.5, m: 0, R: 20.5 },
+        statuses: { withinThree: true, fallbackJudgeUsed: true },
+      })
+    })
+  })
+
   await t.test('rankEntries', async t => {
     const meta = (id: string): EntryMeta => ({
       entryId: id,

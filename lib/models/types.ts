@@ -1,5 +1,6 @@
 import type { MarkReducerReturn } from '../helpers/helpers.js'
 import { isObject } from '../helpers/helpers.js'
+import type { NoScore } from '../helpers/no-score.js'
 import { type CompetitionEventDefinition } from '../preconfigured/types.js'
 
 export interface JudgeType<MarkSchema extends string, TallySchema extends string = MarkSchema, Status extends string = string> {
@@ -13,6 +14,13 @@ export interface JudgeType<MarkSchema extends string, TallySchema extends string
    * such as Athlete Presentation
    */
   name: string
+  /**
+   * When true an entry doesn't need a score from this judge type to be
+   * complete: calculateEntry works with or without it, and a missing score
+   * should not block the entry from being scored or published.
+   * @default false
+   */
+  optional?: boolean
   /**
    * These are the mark types available for the judge type providing the valid
    * mark schemas for this judge type
@@ -143,11 +151,23 @@ export type Mark<Schema extends string> = GenericMark<Schema> | UndoMark | Clear
 export interface MarkScoresheet<Schema extends string> {
   meta: JudgeMeta
   marks: Readonly<Array<Mark<Schema>>>
+  /**
+   * Records that the judge has no score for the entry. Judge types that
+   * support it leave their scores out of the judge result, which leaves them
+   * out of the entry's calculation.
+   */
+  noScore?: NoScore
 }
 
 export interface TallyScoresheet<Schema extends string> {
   meta: JudgeMeta
   tally: Readonly<ScoreTally<Schema>>
+  /**
+   * Records that the judge has no score for the entry. Judge types that
+   * support it leave their scores out of the judge result, which leaves them
+   * out of the entry's calculation.
+   */
+  noScore?: NoScore
 }
 
 export type Scoresheet<Schema extends string> = MarkScoresheet<Schema> | TallyScoresheet<Schema>

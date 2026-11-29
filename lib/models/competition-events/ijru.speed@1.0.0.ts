@@ -2,12 +2,27 @@ import { RSRWrongJudgeTypeError } from '../../errors.js'
 import { normaliseTally, matchMeta, roundTo, calculateTallyFactory, createMarkReducer, simpleReducer } from '../../helpers/helpers.js'
 import type { CompetitionEventModel, JudgeTypeGetter, TableDefinition } from '../types.js'
 import { ijruAverage } from '../../helpers/ijru.js'
+import { getNoScoreStatuses, noScoreStatusDefinitions } from '../../helpers/no-score.js'
 
 type Option = 'falseSwitches'
-type Status = 'withinThree'
+type Status = 'withinThree' | 'fallbackJudgeUsed'
 
 // deduc
 const SpeedDed = 10
+
+// the largest allowed difference between the two closest judges' counts
+const MaxDiff = 3
+
+export const speedFallbackJudgeId = 'Sfb'
+
+/**
+ * An entry's count is valid when at least two judges are within the allowed
+ * margin of each other.
+ */
+function isWithinMargin (scores: readonly number[]): boolean {
+  const sorted = [...scores].sort((a, b) => a - b)
+  return sorted.some((score, idx) => idx > 0 && score - (sorted[idx - 1] ?? NaN) <= MaxDiff)
+}
 
 // ======
 // JUDGES
@@ -25,18 +40,59 @@ export const speedJudge: JudgeTypeGetter< Option> = options => {
     name: 'Speed',
     markDefinitions: fieldDefinitions,
     tallyDefinitions: fieldDefinitions,
-    statusDefinitions: [],
+    statusDefinitions: noScoreStatusDefinitions,
     createMarkReducer: () => createMarkReducer(simpleReducer, fieldDefinitions),
     calculateTally: calculateTallyFactory(id, simpleReducer, fieldDefinitions),
     calculateJudgeResult: scsh => {
       if (!matchMeta(scsh.meta, { judgeTypeId: id })) throw new RSRWrongJudgeTypeError(scsh.meta.judgeTypeId, id)
       const tally = normaliseTally(fieldDefinitions, scsh.tally)
+      // a judge without a score is left out of the entry's count
+      const noScore = getNoScoreStatuses(scsh)
       return {
         meta: scsh.meta,
-        result: {
-          a: tally.step ?? 0,
-        },
-        statuses: {},
+        result: noScore != null ? {} : { a: tally.step ?? 0 },
+        statuses: noScore ?? {},
+      }
+    },
+  }
+}
+
+/**
+ * A fallback judge sits beyond the regular panel, and its count is only used
+ * when the regular panel on its own isn't within the allowed margin, see
+ * calculateEntry. Like any other judge type, how many there are (usually none
+ * or one) and who fills the position, for example an AI judge, is a panel
+ * decision the model doesn't care about.
+ *
+ * The score is optional: an entry without one is calculated from the regular
+ * panel alone.
+ */
+export const speedFallbackJudge: JudgeTypeGetter<Option> = options => {
+  const fieldDefinitions = [{
+    schema: 'step',
+    name: 'Score',
+    min: 0,
+    step: 1,
+  }] as const
+  const id = speedFallbackJudgeId
+  return {
+    id,
+    name: 'Speed Fallback Judge',
+    optional: true,
+    markDefinitions: fieldDefinitions,
+    tallyDefinitions: fieldDefinitions,
+    statusDefinitions: noScoreStatusDefinitions,
+    createMarkReducer: () => createMarkReducer(simpleReducer, fieldDefinitions),
+    calculateTally: calculateTallyFactory(id, simpleReducer, fieldDefinitions),
+    calculateJudgeResult: scsh => {
+      if (!matchMeta(scsh.meta, { judgeTypeId: id })) throw new RSRWrongJudgeTypeError(scsh.meta.judgeTypeId, id)
+      const tally = normaliseTally(fieldDefinitions, scsh.tally)
+      // a judge without a score is left out of the entry's count
+      const noScore = getNoScoreStatuses(scsh)
+      return {
+        meta: scsh.meta,
+        result: noScore != null ? {} : { a: tally.step ?? 0 },
+        statuses: noScore ?? {},
       }
     },
   }
@@ -74,19 +130,21 @@ export const speedHeadJudge: JudgeTypeGetter<Option> = options => {
     name: 'Speed Head Judge',
     markDefinitions: fieldDefinitions,
     tallyDefinitions: fieldDefinitions,
-    statusDefinitions: [],
+    statusDefinitions: noScoreStatusDefinitions,
     createMarkReducer: () => createMarkReducer(simpleReducer, fieldDefinitions),
     calculateTally: calculateTallyFactory(id, simpleReducer, fieldDefinitions),
     calculateJudgeResult: scsh => {
       if (!matchMeta(scsh.meta, { judgeTypeId: id })) throw new RSRWrongJudgeTypeError(scsh.meta.judgeTypeId, id)
       const tally = normaliseTally(fieldDefinitions, scsh.tally)
+      const noScore = getNoScoreStatuses(scsh)
       return {
         meta: scsh.meta,
         result: {
-          a: tally.step ?? 0,
+          ...(noScore != null ? {} : { a: tally.step ?? 0 }),
+          // the head judge's deductions apply even without a count
           m: ((tally.falseStart ?? 0) + (tally.falseSwitch ?? 0)) * SpeedDed,
         },
-        statuses: {},
+        statuses: noScore ?? {},
       }
     },
   }
@@ -127,29 +185,44 @@ export default {
         severity: value === false ? 'warning' : 'neutral',
       }),
     },
+    {
+      id: 'fallbackJudgeUsed',
+      name: 'Fallback judge used',
+      formatter: (value) => ({
+        text: value === true ? 'Yes' : 'No',
+        severity: 'neutral',
+      }),
+    },
   ],
-  judges: [speedJudge, speedHeadJudge],
+  judges: [speedJudge, speedHeadJudge, speedFallbackJudge],
 
   calculateEntry (meta, res, options) {
     const results = res.filter(r => matchMeta(r.meta, meta))
     if (!results.length) return
 
+    const isFallback = (r: typeof results[number]) => r.meta.judgeTypeId === speedFallbackJudgeId
+    const getAs = (rs: typeof results) => rs.map(res => res.result.a).filter(a => typeof a === 'number')
+
+    // Fallback judges are never part of the regular panel
+    const hasFallbackJudge = results.some(isFallback)
+    const panelAs = getAs(results.filter(r => !isFallback(r)))
+    const allAs = getAs(results)
+
     // Calc a
-    const as = results.map(res => res.result.a).filter(a => typeof a === 'number')
-    const a = ijruAverage(as) ?? 0
+    // The fallback judges' counts are only added when the regular panel on
+    // its own isn't within the margin, and adding them makes the entry valid.
+    // The entry is then calculated as usual for a panel with that many judges.
+    let withinThree = isWithinMargin(panelAs)
+    let fallbackJudgeUsed = false
+    if (!withinThree && allAs.length > panelAs.length && isWithinMargin(allAs)) {
+      withinThree = true
+      fallbackJudgeUsed = true
+    }
+    const a = ijruAverage(fallbackJudgeUsed ? allAs : panelAs) ?? 0
 
     // Calc m
     const ms = results.map(res => res.result.m).filter(m => typeof m === 'number')
     const m = ijruAverage(ms) ?? 0
-
-    // calc withinThree
-    const minDiff = Math.min(...results
-      .map(res => res.result.a)
-      .filter(a => typeof a === 'number')
-      .sort((a, b) => a - b)
-      .flatMap((res, idx, arr) => (arr[idx + 1] ?? NaN) - res)
-      .filter(n => !Number.isNaN(n)))
-    const withinThree = minDiff <= 3
 
     return {
       meta,
@@ -160,6 +233,7 @@ export default {
       },
       statuses: {
         withinThree,
+        ...(hasFallbackJudge ? { fallbackJudgeUsed } : {}),
       },
     }
   },
