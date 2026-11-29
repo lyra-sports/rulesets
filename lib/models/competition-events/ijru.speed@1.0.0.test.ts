@@ -310,7 +310,16 @@ void test('ijru.speed@3.0.0', async t => {
       })
     })
 
-    await t.test('reports the entry invalid when no fallback judge score is submitted', () => {
+    await t.test('the fallback judge score is optional', () => {
+      assert.strictEqual(mod.speedFallbackJudge({}).optional, true)
+      assert.notStrictEqual(mod.speedJudge({}).optional, true)
+      assert.notStrictEqual(mod.speedHeadJudge({}).optional, true)
+      // without it the entry is calculated from the regular panel alone
+      assert.deepStrictEqual(mod.default.calculateEntry(eMeta, panel([24, 25, 26]), options), {
+        meta: eMeta,
+        result: { a: 25.5, m: 0, R: 25.5 },
+        statuses: { withinThree: true, fallbackJudgeUsed: false },
+      })
       assert.deepStrictEqual(mod.default.calculateEntry(eMeta, panel([10, 15, 20]), options), {
         meta: eMeta,
         result: { a: 17.5, m: 0, R: 17.5 },

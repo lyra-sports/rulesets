@@ -62,6 +62,9 @@ export const speedJudge: JudgeTypeGetter< Option> = options => {
  * regular panel on its own isn't within the allowed margin, see
  * calculateEntry. Who fills the position, for example an AI judge, is a panel
  * decision the model doesn't care about.
+ *
+ * The score is optional: an entry without one is calculated from the regular
+ * panel alone, exactly as if the option was disabled.
  */
 export const speedFallbackJudge: JudgeTypeGetter<Option> = options => {
   const fieldDefinitions = [{
@@ -74,6 +77,7 @@ export const speedFallbackJudge: JudgeTypeGetter<Option> = options => {
   return {
     id,
     name: 'Speed Fallback Judge',
+    optional: true,
     markDefinitions: fieldDefinitions,
     tallyDefinitions: fieldDefinitions,
     statusDefinitions: [],

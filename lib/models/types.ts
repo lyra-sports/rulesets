@@ -14,6 +14,13 @@ export interface JudgeType<MarkSchema extends string, TallySchema extends string
    */
   name: string
   /**
+   * When true an entry doesn't need a score from this judge type to be
+   * complete: calculateEntry works with or without it, and a missing score
+   * should not block the entry from being scored or published.
+   * @default false
+   */
+  optional?: boolean
+  /**
    * These are the mark types available for the judge type providing the valid
    * mark schemas for this judge type
    */
