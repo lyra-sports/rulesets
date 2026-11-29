@@ -3,11 +3,25 @@ import { normaliseTally, matchMeta, roundTo, calculateTallyFactory, createMarkRe
 import type { CompetitionEventModel, JudgeTypeGetter, TableDefinition } from '../types.js'
 import { ijruAverage } from '../../helpers/ijru.js'
 
-type Option = 'falseSwitches'
-type Status = 'withinThree'
+type Option = 'falseSwitches' | 'fallbackJudge'
+type Status = 'withinThree' | 'fallbackJudgeUsed'
 
 // deduc
 const SpeedDed = 10
+
+// the largest allowed difference between the two closest judges' counts
+const MaxDiff = 3
+
+export const speedFallbackJudgeId = 'Sfb'
+
+/**
+ * An entry's count is valid when at least two judges are within the allowed
+ * margin of each other.
+ */
+function isWithinMargin (scores: readonly number[]): boolean {
+  const sorted = [...scores].sort((a, b) => a - b)
+  return sorted.some((score, idx) => idx > 0 && score - (sorted[idx - 1] ?? NaN) <= MaxDiff)
+}
 
 // ======
 // JUDGES
@@ -23,6 +37,43 @@ export const speedJudge: JudgeTypeGetter< Option> = options => {
   return {
     id,
     name: 'Speed',
+    markDefinitions: fieldDefinitions,
+    tallyDefinitions: fieldDefinitions,
+    statusDefinitions: [],
+    createMarkReducer: () => createMarkReducer(simpleReducer, fieldDefinitions),
+    calculateTally: calculateTallyFactory(id, simpleReducer, fieldDefinitions),
+    calculateJudgeResult: scsh => {
+      if (!matchMeta(scsh.meta, { judgeTypeId: id })) throw new RSRWrongJudgeTypeError(scsh.meta.judgeTypeId, id)
+      const tally = normaliseTally(fieldDefinitions, scsh.tally)
+      return {
+        meta: scsh.meta,
+        result: {
+          a: tally.step ?? 0,
+        },
+        statuses: {},
+      }
+    },
+  }
+}
+
+/**
+ * The fallback judge sits in one additional position beyond the regular panel
+ * when the `fallbackJudge` option is enabled. Its count is only used when the
+ * regular panel on its own isn't within the allowed margin, see
+ * calculateEntry. Who fills the position, for example an AI judge, is a panel
+ * decision the model doesn't care about.
+ */
+export const speedFallbackJudge: JudgeTypeGetter<Option> = options => {
+  const fieldDefinitions = [{
+    schema: 'step',
+    name: 'Score',
+    min: 0,
+    step: 1,
+  }] as const
+  const id = speedFallbackJudgeId
+  return {
+    id,
+    name: 'Speed Fallback Judge',
     markDefinitions: fieldDefinitions,
     tallyDefinitions: fieldDefinitions,
     statusDefinitions: [],
@@ -117,6 +168,7 @@ export default {
   name: 'IJRU Speed v1.0.0',
   options: [
     { id: 'falseSwitches', name: 'False Switches', type: 'number' },
+    { id: 'fallbackJudge', name: 'Fallback Judge', type: 'boolean' },
   ],
   statusDefinitions: [
     {
@@ -127,29 +179,45 @@ export default {
         severity: value === false ? 'warning' : 'neutral',
       }),
     },
+    {
+      id: 'fallbackJudgeUsed',
+      name: 'Fallback judge used',
+      formatter: (value) => ({
+        text: value === true ? 'Yes' : 'No',
+        severity: 'neutral',
+      }),
+    },
   ],
-  judges: [speedJudge, speedHeadJudge],
+  judges: [speedJudge, speedHeadJudge, speedFallbackJudge],
 
   calculateEntry (meta, res, options) {
     const results = res.filter(r => matchMeta(r.meta, meta))
     if (!results.length) return
 
+    const fallbackJudge = options.fallbackJudge === true
+    const isFallback = (r: typeof results[number]) => r.meta.judgeTypeId === speedFallbackJudgeId
+    const getAs = (rs: typeof results) => rs.map(res => res.result.a).filter(a => typeof a === 'number')
+
+    // The fallback judge is never part of the regular panel, and it's ignored
+    // entirely unless the option is enabled
+    const panelAs = getAs(results.filter(r => !isFallback(r)))
+    const allAs = fallbackJudge ? getAs(results) : panelAs
+
     // Calc a
-    const as = results.map(res => res.result.a).filter(a => typeof a === 'number')
-    const a = ijruAverage(as) ?? 0
+    // The fallback judge's count is only added when the regular panel on its
+    // own isn't within the margin, and adding it makes the entry valid. The
+    // entry is then calculated as usual for a panel with one more judge.
+    let withinThree = isWithinMargin(panelAs)
+    let fallbackJudgeUsed = false
+    if (!withinThree && allAs.length > panelAs.length && isWithinMargin(allAs)) {
+      withinThree = true
+      fallbackJudgeUsed = true
+    }
+    const a = ijruAverage(fallbackJudgeUsed ? allAs : panelAs) ?? 0
 
     // Calc m
     const ms = results.map(res => res.result.m).filter(m => typeof m === 'number')
     const m = ijruAverage(ms) ?? 0
-
-    // calc withinThree
-    const minDiff = Math.min(...results
-      .map(res => res.result.a)
-      .filter(a => typeof a === 'number')
-      .sort((a, b) => a - b)
-      .flatMap((res, idx, arr) => (arr[idx + 1] ?? NaN) - res)
-      .filter(n => !Number.isNaN(n)))
-    const withinThree = minDiff <= 3
 
     return {
       meta,
@@ -160,6 +228,7 @@ export default {
       },
       statuses: {
         withinThree,
+        ...(fallbackJudge ? { fallbackJudgeUsed } : {}),
       },
     }
   },
@@ -184,6 +253,14 @@ export default {
     return results
   },
 
-  previewTable: options => speedPreviewTableHeaders,
+  previewTable: options => options.fallbackJudge === true
+    ? {
+        ...speedPreviewTableHeaders,
+        headers: [
+          ...speedPreviewTableHeaders.headers,
+          { text: 'Fallback Judge Used', status: true, key: 'fallbackJudgeUsed', formatter: (n) => n ? 'Yes' : 'No' },
+        ],
+      }
+    : speedPreviewTableHeaders,
   resultTable: options => speedResultTableHeaders,
 } satisfies CompetitionEventModel<Option, Status>

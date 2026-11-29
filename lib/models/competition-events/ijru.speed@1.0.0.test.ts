@@ -247,6 +247,91 @@ void test('ijru.speed@3.0.0', async t => {
     })
   })
 
+  await t.test('calculateEntry with fallback judge', async t => {
+    const jMeta = (jId: string, jTId = 'S'): JudgeMeta => ({
+      judgeId: jId,
+      judgeTypeId: jTId,
+      entryId: '1',
+      participantId: '1',
+      competitionEvent: 'e.ijru.sp.sr.srss.1.30@1.0.0',
+    })
+    const eMeta: EntryMeta = {
+      entryId: '1',
+      participantId: '1',
+      competitionEvent: 'e.ijru.sp.sr.srss.1.30@1.0.0',
+    }
+    const options = { fallbackJudge: true }
+    const panel = (steps: number[], fallback?: number, o: Record<string, unknown> = options) => [
+      ...steps.map((step, idx) => idx === 0
+        ? mod.speedHeadJudge(o).calculateJudgeResult({ meta: jMeta(`${idx + 1}`, 'Shj'), tally: { step } })
+        : mod.speedJudge(o).calculateJudgeResult({ meta: jMeta(`${idx + 1}`), tally: { step } })),
+      ...(fallback != null ? [mod.speedFallbackJudge(o).calculateJudgeResult({ meta: jMeta('fb', 'Sfb'), tally: { step: fallback } })] : []),
+    ]
+
+    await t.test('speedFallbackJudge throws on incorrect meta.judgeTypeId', () => {
+      assert.strictEqual(mod.speedFallbackJudge({}).id, 'Sfb')
+      assert.throws(
+        () => mod.speedFallbackJudge({}).calculateJudgeResult({ meta: jMeta('1', 'S'), tally: { step: 5 } }),
+        new RSRWrongJudgeTypeError('S', 'Sfb')
+      )
+    })
+
+    await t.test('ignores the fallback judge when the regular panel are within the margin', () => {
+      assert.deepStrictEqual(mod.default.calculateEntry(eMeta, panel([24, 25, 26], 80), options), {
+        meta: eMeta,
+        result: { a: 25.5, m: 0, R: 25.5 },
+        statuses: { withinThree: true, fallbackJudgeUsed: false },
+      })
+    })
+
+    await t.test('adds the fallback judge when the regular panel are not within the margin', () => {
+      // four scores: highest and lowest dropped, 15 and 17 averaged
+      assert.deepStrictEqual(mod.default.calculateEntry(eMeta, panel([10, 15, 20], 17), options), {
+        meta: eMeta,
+        result: { a: 16, m: 0, R: 16 },
+        statuses: { withinThree: true, fallbackJudgeUsed: true },
+      })
+    })
+
+    await t.test('does not use the fallback judge if it does not make the entry valid', () => {
+      assert.deepStrictEqual(mod.default.calculateEntry(eMeta, panel([10, 15, 20], 30), options), {
+        meta: eMeta,
+        result: { a: 17.5, m: 0, R: 17.5 },
+        statuses: { withinThree: false, fallbackJudgeUsed: false },
+      })
+    })
+
+    await t.test('uses the algorithm for the panel size including the fallback judge', () => {
+      // two panel judges + fallback: the two closest of the three are averaged
+      assert.deepStrictEqual(mod.default.calculateEntry(eMeta, panel([10, 20], 22), options), {
+        meta: eMeta,
+        result: { a: 21, m: 0, R: 21 },
+        statuses: { withinThree: true, fallbackJudgeUsed: true },
+      })
+    })
+
+    await t.test('reports the entry invalid when no fallback judge score is submitted', () => {
+      assert.deepStrictEqual(mod.default.calculateEntry(eMeta, panel([10, 15, 20]), options), {
+        meta: eMeta,
+        result: { a: 17.5, m: 0, R: 17.5 },
+        statuses: { withinThree: false, fallbackJudgeUsed: false },
+      })
+    })
+
+    await t.test('ignores fallback judge scores when the option is disabled', () => {
+      assert.deepStrictEqual(mod.default.calculateEntry(eMeta, panel([10, 15, 20], 17, {}), {}), {
+        meta: eMeta,
+        result: { a: 17.5, m: 0, R: 17.5 },
+        statuses: { withinThree: false },
+      })
+    })
+
+    await t.test('preview table shows the fallback judge column only when enabled', () => {
+      assert.ok(mod.default.previewTable(options).headers.some(h => h.key === 'fallbackJudgeUsed'))
+      assert.ok(!mod.default.previewTable({}).headers.some(h => h.key === 'fallbackJudgeUsed'))
+    })
+  })
+
   await t.test('rankEntries', async t => {
     const meta = (id: string): EntryMeta => ({
       entryId: id,
