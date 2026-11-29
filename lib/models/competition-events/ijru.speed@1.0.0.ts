@@ -4,7 +4,7 @@ import type { CompetitionEventModel, JudgeTypeGetter, TableDefinition } from '..
 import { ijruAverage } from '../../helpers/ijru.js'
 import { getNoScoreStatuses, noScoreStatusDefinitions } from '../../helpers/no-score.js'
 
-type Option = 'falseSwitches' | 'fallbackJudge'
+type Option = 'falseSwitches'
 type Status = 'withinThree' | 'fallbackJudgeUsed'
 
 // deduc
@@ -58,14 +58,14 @@ export const speedJudge: JudgeTypeGetter< Option> = options => {
 }
 
 /**
- * The fallback judge sits in one additional position beyond the regular panel
- * when the `fallbackJudge` option is enabled. Its count is only used when the
- * regular panel on its own isn't within the allowed margin, see
- * calculateEntry. Who fills the position, for example an AI judge, is a panel
+ * A fallback judge sits beyond the regular panel, and its count is only used
+ * when the regular panel on its own isn't within the allowed margin, see
+ * calculateEntry. Like any other judge type, how many there are (usually none
+ * or one) and who fills the position, for example an AI judge, is a panel
  * decision the model doesn't care about.
  *
  * The score is optional: an entry without one is calculated from the regular
- * panel alone, exactly as if the option was disabled.
+ * panel alone.
  */
 export const speedFallbackJudge: JudgeTypeGetter<Option> = options => {
   const fieldDefinitions = [{
@@ -175,7 +175,6 @@ export default {
   name: 'IJRU Speed v1.0.0',
   options: [
     { id: 'falseSwitches', name: 'False Switches', type: 'number' },
-    { id: 'fallbackJudge', name: 'Fallback Judge', type: 'boolean' },
   ],
   statusDefinitions: [
     {
@@ -201,19 +200,18 @@ export default {
     const results = res.filter(r => matchMeta(r.meta, meta))
     if (!results.length) return
 
-    const fallbackJudge = options.fallbackJudge === true
     const isFallback = (r: typeof results[number]) => r.meta.judgeTypeId === speedFallbackJudgeId
     const getAs = (rs: typeof results) => rs.map(res => res.result.a).filter(a => typeof a === 'number')
 
-    // The fallback judge is never part of the regular panel, and it's ignored
-    // entirely unless the option is enabled
+    // Fallback judges are never part of the regular panel
+    const hasFallbackJudge = results.some(isFallback)
     const panelAs = getAs(results.filter(r => !isFallback(r)))
-    const allAs = fallbackJudge ? getAs(results) : panelAs
+    const allAs = getAs(results)
 
     // Calc a
-    // The fallback judge's count is only added when the regular panel on its
-    // own isn't within the margin, and adding it makes the entry valid. The
-    // entry is then calculated as usual for a panel with one more judge.
+    // The fallback judges' counts are only added when the regular panel on
+    // its own isn't within the margin, and adding them makes the entry valid.
+    // The entry is then calculated as usual for a panel with that many judges.
     let withinThree = isWithinMargin(panelAs)
     let fallbackJudgeUsed = false
     if (!withinThree && allAs.length > panelAs.length && isWithinMargin(allAs)) {
@@ -235,7 +233,7 @@ export default {
       },
       statuses: {
         withinThree,
-        ...(fallbackJudge ? { fallbackJudgeUsed } : {}),
+        ...(hasFallbackJudge ? { fallbackJudgeUsed } : {}),
       },
     }
   },
@@ -260,14 +258,6 @@ export default {
     return results
   },
 
-  previewTable: options => options.fallbackJudge === true
-    ? {
-        ...speedPreviewTableHeaders,
-        headers: [
-          ...speedPreviewTableHeaders.headers,
-          { text: 'Fallback Judge Used', status: true, key: 'fallbackJudgeUsed', formatter: (n) => n ? 'Yes' : 'No' },
-        ],
-      }
-    : speedPreviewTableHeaders,
+  previewTable: options => speedPreviewTableHeaders,
   resultTable: options => speedResultTableHeaders,
 } satisfies CompetitionEventModel<Option, Status>

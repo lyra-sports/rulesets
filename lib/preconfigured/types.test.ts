@@ -15,7 +15,7 @@ void test('preconfigured/types', async t => {
         options: { falseSwitches: 2 },
       })
       assert.deepStrictEqual(cEvt.configuredOptions, { falseSwitches: 2 })
-      assert.deepStrictEqual(cEvt.options, [{ id: 'fallbackJudge', name: 'Fallback Judge', type: 'boolean' }])
+      assert.deepStrictEqual(cEvt.options, [])
     })
   })
 

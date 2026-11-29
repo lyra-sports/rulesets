@@ -260,7 +260,7 @@ void test('ijru.speed@3.0.0', async t => {
       participantId: '1',
       competitionEvent: 'e.ijru.sp.sr.srss.1.30@1.0.0',
     }
-    const options = { fallbackJudge: true }
+    const options = {}
     const panel = (steps: number[], fallback?: number, o: Record<string, unknown> = options) => [
       ...steps.map((step, idx) => idx === 0
         ? mod.speedHeadJudge(o).calculateJudgeResult({ meta: jMeta(`${idx + 1}`, 'Shj'), tally: { step } })
@@ -318,26 +318,23 @@ void test('ijru.speed@3.0.0', async t => {
       assert.deepStrictEqual(mod.default.calculateEntry(eMeta, panel([24, 25, 26]), options), {
         meta: eMeta,
         result: { a: 25.5, m: 0, R: 25.5 },
-        statuses: { withinThree: true, fallbackJudgeUsed: false },
+        statuses: { withinThree: true },
       })
       assert.deepStrictEqual(mod.default.calculateEntry(eMeta, panel([10, 15, 20]), options), {
-        meta: eMeta,
-        result: { a: 17.5, m: 0, R: 17.5 },
-        statuses: { withinThree: false, fallbackJudgeUsed: false },
-      })
-    })
-
-    await t.test('ignores fallback judge scores when the option is disabled', () => {
-      assert.deepStrictEqual(mod.default.calculateEntry(eMeta, panel([10, 15, 20], 17, {}), {}), {
         meta: eMeta,
         result: { a: 17.5, m: 0, R: 17.5 },
         statuses: { withinThree: false },
       })
     })
 
-    await t.test('preview table shows the fallback judge column only when enabled', () => {
-      assert.ok(mod.default.previewTable(options).headers.some(h => h.key === 'fallbackJudgeUsed'))
-      assert.ok(!mod.default.previewTable({}).headers.some(h => h.key === 'fallbackJudgeUsed'))
+    await t.test('several fallback judges are added together', () => {
+      const scores = [...panel([10, 15, 20], 16), mod.speedFallbackJudge(options).calculateJudgeResult({ meta: jMeta('fb2', 'Sfb'), tally: { step: 17 } })]
+      // five scores: 10 and 20 dropped, 15, 16 and 17 averaged
+      assert.deepStrictEqual(mod.default.calculateEntry(eMeta, scores, options), {
+        meta: eMeta,
+        result: { a: 16, m: 0, R: 16 },
+        statuses: { withinThree: true, fallbackJudgeUsed: true },
+      })
     })
   })
 
@@ -396,7 +393,7 @@ void test('ijru.speed@3.0.0', async t => {
     })
 
     await t.test('a fallback judge without a score is not used', () => {
-      const options = { fallbackJudge: true }
+      const options = {}
       const scores = [
         mod.speedHeadJudge(options).calculateJudgeResult({ meta: jMeta('1', 'Shj'), tally: { step: 10 } }),
         mod.speedJudge(options).calculateJudgeResult({ meta: jMeta('2'), tally: { step: 15 } }),
@@ -411,7 +408,7 @@ void test('ijru.speed@3.0.0', async t => {
     })
 
     await t.test('a fallback judge can cover for a panel judge without a score', () => {
-      const options = { fallbackJudge: true }
+      const options = {}
       const scores = [
         mod.speedHeadJudge(options).calculateJudgeResult({ meta: jMeta('1', 'Shj'), tally: { step: 10 } }),
         mod.speedJudge(options).calculateJudgeResult({ meta: jMeta('2'), tally: { step: 20 } }),
