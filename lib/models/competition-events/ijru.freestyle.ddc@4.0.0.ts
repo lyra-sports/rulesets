@@ -64,7 +64,7 @@ function judgeFactory (id: Category, name: string, scoreSchema: ScoreSchema): Ju
       statusDefinitions: [
         {
           id: 'countsMistakes',
-          name: 'Mistakes count',
+          name: 'Counts Mistakes',
           formatter: value => ({ text: value === true ? 'Yes' : 'No', severity: 'neutral' }),
         },
       ],
@@ -103,19 +103,22 @@ export const stagingJudge = judgeFactory('S', 'Staging', 'stagingScore')
  * The plain category averages, highest first, as distinct values with how
  * many categories reached each one.
  */
-function averageSteps (result: EntryResult): Array<[value: number, count: number]> {
+function distinctAverages (result: EntryResult): Array<{ value: number, count: number }> {
   const averages = categories
     .map(c => result.result[`a${c}`])
     .filter(a => typeof a === 'number')
     .sort((a, b) => b - a)
-  const steps: Array<[number, number]> = []
-  for (const a of averages) {
-    const last = steps.at(-1)
-    if (last?.[0] === a) last[1]++
-    else steps.push([a, 1])
+  const distinct: Array<{ value: number, count: number }> = []
+  for (const value of averages) {
+    const last = distinct.at(-1)
+    if (last?.value === value) last.count++
+    else distinct.push({ value, count: 1 })
   }
-  return steps
+  return distinct
 }
+
+const nthAverage = (n: number) => (result: EntryResult) => distinctAverages(result)[n]?.value ?? -Infinity
+const nthAverageCount = (n: number) => (result: EntryResult) => distinctAverages(result)[n]?.count ?? 0
 
 /**
  * The tie-breaks for DDC performance ties at 1st to 3rd place, in order. Each
@@ -123,14 +126,15 @@ function averageSteps (result: EntryResult): Array<[value: number, count: number
  * so a tie that a step leaves at 4th place or lower stays shared.
  */
 const tieBreaks: Array<(result: EntryResult) => number> = [
-  // 1. the higher surprise bonus score
   result => result.result.Bs ?? 0,
-  // 2-6. the highest category average, then the number of categories with
-  // it, then the second highest and its number of categories, and so on.
-  ...[0, 1, 2, 3].flatMap(idx => [
-    (result: EntryResult) => averageSteps(result)[idx]?.[0] ?? -Infinity,
-    (result: EntryResult) => averageSteps(result)[idx]?.[1] ?? 0,
-  ]),
+  nthAverage(0),
+  nthAverageCount(0),
+  nthAverage(1),
+  nthAverageCount(1),
+  nthAverage(2),
+  nthAverageCount(2),
+  nthAverage(3),
+  nthAverageCount(3),
 ]
 
 /**
@@ -156,12 +160,13 @@ function groupSorted <T> (items: readonly T[], key: (item: T) => unknown): T[][]
 function rankTie (group: EntryResult[], rank: number, step: number): EntryResult[] {
   const tieBreak = tieBreaks[step]
   if (group.length === 1 || rank > 3 || tieBreak == null) {
+    // left to the judges' vote
     const unresolvedTie = group.length > 1 && rank <= 3
-    return group.map(el => ({
-      ...el,
-      result: { ...el.result, S: rank },
-      statuses: { ...el.statuses, ...(unresolvedTie ? { unresolvedTie } : {}) },
-    }))
+    return group.map(el => {
+      const statuses = { ...el.statuses }
+      if (unresolvedTie) statuses.unresolvedTie = true
+      return { ...el, result: { ...el.result, S: rank }, statuses }
+    })
   }
 
   const sorted = [...group].sort((a, b) => tieBreak(b) - tieBreak(a))
@@ -175,8 +180,6 @@ function rankTie (group: EntryResult[], rank: number, step: number): EntryResult
 // ======
 // TABLES
 // ======
-const mistakeJudgesHeader = { text: 'Mistake Judges', key: 'mistakeJudges', status: true, formatter: (n: unknown) => `${n as number} of ${mistakeJudgeCount}` } as const
-
 export const ddcPreviewTableHeaders: TableDefinition = {
   headers: [
     { text: 'Jumper (SJ)', key: 'SJ', formatter: roundToCurry(0) },
@@ -189,7 +192,7 @@ export const ddcPreviewTableHeaders: TableDefinition = {
     { text: 'Deduc (M)', key: 'M', formatter: roundToCurry(0) },
     { text: 'Result (R)', key: 'R', formatter: roundToCurry(0) },
 
-    mistakeJudgesHeader,
+    { text: 'Mistake Judges', key: 'mistakeJudges', status: true, formatter: n => `${n as number} of ${mistakeJudgeCount}` },
   ],
 }
 
