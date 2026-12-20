@@ -46,7 +46,7 @@ async function run () {
       statusDefinitions: model.statusDefinitions,
       judges: model.judges.map(j => {
         const judge = j({})
-        return { id: judge.id, name: judge.name }
+        return { id: judge.id, name: judge.name, ...(judge.options != null ? { options: judge.options } : {}) }
       }),
     }
   }
@@ -82,7 +82,7 @@ async function run () {
       statusDefinitions: model.statusDefinitions,
       judges: model.judges.map(j => {
         const judge = j({})
-        return { id: judge.id, name: judge.name }
+        return { id: judge.id, name: judge.name, ...(judge.options != null ? { options: judge.options } : {}) }
       }),
     }
   }

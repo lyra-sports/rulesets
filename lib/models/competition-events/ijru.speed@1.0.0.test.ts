@@ -107,6 +107,37 @@ void test('ijru.speed@3.0.0', async t => {
       )
     })
 
+    await t.test('deducts the configured number of clicks per fault', () => {
+      assert.deepStrictEqual(
+        mod.speedHeadJudge({ falseSwitches: 2, deduction: 3 }).calculateJudgeResult({ meta, tally: { step: 11, falseSwitch: 2, falseStart: 1 } }),
+        { meta, result: { a: 11, m: 9 }, statuses: {} }
+      )
+    })
+
+    await t.test('deducts 10 clicks per fault for an invalid deduction', () => {
+      for (const deduction of [-5, 'five', Number.NaN]) {
+        assert.deepStrictEqual(
+          mod.speedHeadJudge({ deduction }).calculateJudgeResult({ meta, tally: { step: 11, falseStart: 1 } }).result,
+          { a: 11, m: 10 }
+        )
+      }
+    })
+
+    await t.test('only has obstructions when the option is set', () => {
+      assert.ok(!mod.speedHeadJudge({}).tallyDefinitions.some(f => f.schema === 'obstruction'))
+      assert.deepStrictEqual(
+        mod.speedHeadJudge({}).calculateJudgeResult({ meta, tally: { step: 11, obstruction: 2 } }).result,
+        { a: 11, m: 0 }
+      )
+    })
+
+    await t.test('calculates DDC speed: 5 clicks per false start or obstruction', () => {
+      assert.deepStrictEqual(
+        mod.speedHeadJudge({ deduction: 5, obstructions: true }).calculateJudgeResult({ meta, tally: { step: 80, falseStart: 1, obstruction: 2 } }),
+        { meta, result: { a: 80, m: 15 }, statuses: {} }
+      )
+    })
+
     await t.test('calculates a mark scoresheet', () => {
       const m = markGeneratorFactory()
       assert.deepStrictEqual(

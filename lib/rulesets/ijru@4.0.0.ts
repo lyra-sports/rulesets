@@ -4,6 +4,7 @@ import ijruSpeed100 from '../models/competition-events/ijru.speed@1.0.0.js'
 import ijruFreestyleSr400 from '../models/competition-events/ijru.freestyle.sr@4.0.0.js'
 import ijruFreestyleWh400 from '../models/competition-events/ijru.freestyle.wh@4.0.0.js'
 import ijruFreestyleDd400 from '../models/competition-events/ijru.freestyle.dd@4.0.0.js'
+import ijruFreestyleDdc400 from '../models/competition-events/ijru.freestyle.ddc@4.0.0.js'
 import ijruOverall100 from '../models/overalls/ijru.overall@1.0.0.js'
 
 import eIjruSpDdDdsr44x30100 from '../preconfigured/competition-events/ijru/1.0.0/e.ijru.sp.dd.ddsr.4.4x30@1.0.0.js'
@@ -19,6 +20,8 @@ import eIjruFsSrSrtf475400 from '../preconfigured/competition-events/ijru/4.0.0/
 import eIjruFsDdDdsf375400 from '../preconfigured/competition-events/ijru/4.0.0/e.ijru.fs.dd.ddsf.3.75@4.0.0.js'
 import eIjruFsDdDdpf475400 from '../preconfigured/competition-events/ijru/4.0.0/e.ijru.fs.dd.ddpf.4.75@4.0.0.js'
 import eIjruFsWhWhpf275400 from '../preconfigured/competition-events/ijru/4.0.0/e.ijru.fs.wh.whpf.2.75@4.0.0.js'
+import eDdcFsDdDdcf3180400 from '../preconfigured/competition-events/ijru/4.0.0/e.ddc.fs.dd.ddcf.3.180@4.0.0.js'
+import eDdcSpDdDdcs330400 from '../preconfigured/competition-events/ijru/4.0.0/e.ddc.sp.dd.ddcs.3.30@4.0.0.js'
 import eIjruOaSrIsro10400 from '../preconfigured/overalls/ijru/4.0.0/e.ijru.oa.sr.isro.1.0@4.0.0.js'
 import eIjruOaXdTxdo40400 from '../preconfigured/overalls/ijru/4.0.0/e.ijru.oa.xd.txdo.4.0@4.0.0.js'
 
@@ -42,7 +45,8 @@ export default {
     eIjruFsDdDdpf475400,
     eIjruFsWhWhpf275400,
 
-    // TODO: DDC
+    eDdcSpDdDdcs330400,
+    eDdcFsDdDdcf3180400,
   ],
   overalls: [
     eIjruOaSrIsro10400,
@@ -52,6 +56,7 @@ export default {
     ijruFreestyleSr400,
     ijruFreestyleWh400,
     ijruFreestyleDd400,
+    ijruFreestyleDdc400,
     ijruSpeed100,
   ],
   overallModels: [
