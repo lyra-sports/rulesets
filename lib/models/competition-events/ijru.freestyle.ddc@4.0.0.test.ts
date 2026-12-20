@@ -303,6 +303,17 @@ void test('ijru.freestyle.ddc@4.0.0', async t => {
     })
   })
 
+  await t.test('formats statuses', () => {
+    const format = (id: string, value: unknown) => mod.default.statusDefinitions.find(s => s.id === id)?.formatter(value)
+    assert.deepStrictEqual(format('mistakeJudges', 7), { text: '7 of 7', severity: 'success' })
+    assert.deepStrictEqual(format('unresolvedTie', true), { text: 'Judges vote', severity: 'warning' })
+    assert.deepStrictEqual(format('unresolvedTie', undefined), { text: 'No', severity: 'neutral' })
+
+    const judgeStatus = mod.jumperJudge({}).statusDefinitions.find(s => s.id === 'countsMistakes')
+    assert.deepStrictEqual(judgeStatus?.formatter(true), { text: 'Yes', severity: 'neutral' })
+    assert.deepStrictEqual(judgeStatus?.formatter(false), { text: 'No', severity: 'neutral' })
+  })
+
   await t.test('tables', () => {
     assert.ok(mod.default.previewTable({}).headers.length > 0)
     assert.deepStrictEqual(mod.default.resultTable({}).headers.map(h => h.key), ['SJ', 'ST', 'SE', 'SS', 'Bs', 'Bm', 'M', 'R', 'S'])
