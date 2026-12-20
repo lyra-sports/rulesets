@@ -15,7 +15,7 @@ void test('preconfigured/types', async t => {
         options: { falseSwitches: 2 },
       })
       assert.deepStrictEqual(cEvt.configuredOptions, { falseSwitches: 2 })
-      assert.deepStrictEqual(cEvt.options.map(o => o.id), ['deduction', 'obstructions'])
+      assert.deepStrictEqual(cEvt.options.map(o => o.id), ['deduction'])
     })
   })
 

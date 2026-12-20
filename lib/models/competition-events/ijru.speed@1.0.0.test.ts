@@ -123,18 +123,10 @@ void test('ijru.speed@3.0.0', async t => {
       }
     })
 
-    await t.test('only has obstructions when the option is set', () => {
-      assert.ok(!mod.speedHeadJudge({}).tallyDefinitions.some(f => f.schema === 'obstruction'))
+    await t.test('calculates DDC speed: 5 clicks per fault', () => {
       assert.deepStrictEqual(
-        mod.speedHeadJudge({}).calculateJudgeResult({ meta, tally: { step: 11, obstruction: 2 } }).result,
-        { a: 11, m: 0 }
-      )
-    })
-
-    await t.test('calculates DDC speed: 5 clicks per false start or obstruction', () => {
-      assert.deepStrictEqual(
-        mod.speedHeadJudge({ deduction: 5, obstructions: true }).calculateJudgeResult({ meta, tally: { step: 80, falseStart: 1, obstruction: 2 } }),
-        { meta, result: { a: 80, m: 15 }, statuses: {} }
+        mod.speedHeadJudge({ deduction: 5 }).calculateJudgeResult({ meta, tally: { step: 80, falseStart: 1 } }),
+        { meta, result: { a: 80, m: 5 }, statuses: {} }
       )
     })
 
