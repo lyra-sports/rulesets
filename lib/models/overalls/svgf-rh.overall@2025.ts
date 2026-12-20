@@ -5,6 +5,9 @@ import { type TableHeaderGroup, type OverallModel, type TableDefinitionGetter, t
 type Option = never
 type CompetitionEventOptions = 'name' | 'rankMultiplier'
 
+// a competition event's multiplier, unless its options say otherwise
+const DefaultMultiplier = 1
+
 export const overallTableFactory: TableDefinitionGetter<Option, CompetitionEventOptions> = (options, cEvtOptions) => {
   if (cEvtOptions == null) throw new TypeError('Missing competitionEventOptions argument')
   const groups: TableHeaderGroup[][] = []
@@ -124,7 +127,7 @@ export default {
   options: [],
   competitionEventOptions: [
     { id: 'name', name: 'Name', type: 'string' },
-    { id: 'rankMultiplier', name: 'Rank Multiplier', type: 'number' },
+    { id: 'rankMultiplier', name: 'Rank Multiplier', type: 'number', step: 1, default: DefaultMultiplier },
   ],
   statusDefinitions: [],
   resultTable: overallTableFactory,
@@ -150,7 +153,7 @@ export default {
       const T = cRes.reduce((acc, curr) =>
         acc + (
           (curr.result.T ?? curr.result.S ?? 0) *
-        (Number.isInteger(competitionEventOptions[curr.meta.competitionEvent]?.rankMultiplier) ? competitionEventOptions[curr.meta.competitionEvent]?.rankMultiplier as number : 1)
+        (Number.isInteger(competitionEventOptions[curr.meta.competitionEvent]?.rankMultiplier) ? competitionEventOptions[curr.meta.competitionEvent]?.rankMultiplier as number : DefaultMultiplier)
         )
       , 0)
 

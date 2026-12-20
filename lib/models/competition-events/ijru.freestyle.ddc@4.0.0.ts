@@ -57,7 +57,7 @@ function judgeFactory (id: Category, name: string, scoreSchema: ScoreSchema): Ju
       id,
       name,
       options: [
-        { id: 'countsMistakes', name: 'Counts Mistakes', type: 'boolean' },
+        { id: 'countsMistakes', name: 'Counts Mistakes', type: 'boolean', default: false },
       ],
       markDefinitions: fieldDefinitions,
       tallyDefinitions: fieldDefinitions,

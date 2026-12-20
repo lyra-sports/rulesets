@@ -6,10 +6,10 @@ import * as ijruFreestyleSr400 from './ijru.freestyle.sr@4.0.0.js'
 // reqEl
 export function getRqNumSkills (options: Options<ijruFreestyleSr400.Option>) {
   return {
-    rqGymnasticsPower: typeof options.maxRqGymnasticsPower === 'number' ? options.maxRqGymnasticsPower : 6,
-    rqMultiples: typeof options.maxRqMultiples === 'number' ? options.maxRqMultiples : 6,
-    rqRopeManipulation: typeof options.maxRqRopeManipulation === 'number' ? options.maxRqRopeManipulation : 6,
-    rqInteractions: typeof options.maxRqInteractions === 'number' ? options.maxRqInteractions : 4,
+    rqGymnasticsPower: typeof options.maxRqGymnasticsPower === 'number' ? options.maxRqGymnasticsPower : ijruFreestyleSr400.optionDefaults.maxRqGymnasticsPower,
+    rqMultiples: typeof options.maxRqMultiples === 'number' ? options.maxRqMultiples : ijruFreestyleSr400.optionDefaults.maxRqMultiples,
+    rqRopeManipulation: typeof options.maxRqRopeManipulation === 'number' ? options.maxRqRopeManipulation : ijruFreestyleSr400.optionDefaults.maxRqRopeManipulation,
+    rqInteractions: typeof options.maxRqInteractions === 'number' ? options.maxRqInteractions : ijruFreestyleSr400.optionDefaults.maxRqInteractions,
   }
 }
 
@@ -73,7 +73,7 @@ export const difficultyJudgeFactory: (id: string, name: string, opts: { discipli
 
       const rqCount = { full: 0, partial: 0 }
       for (const field of fieldDefinitions.filter(f => f.schema !== 'rep')) {
-        rqCount[(levels[field.schema] ?? 0) < (options.rqFullCreditThresholdLevel as number | undefined ?? 3) ? 'partial' : 'full'] += tally[field.schema] ?? 0
+        rqCount[(levels[field.schema] ?? 0) < (options.rqFullCreditThresholdLevel as number | undefined ?? ijruFreestyleSr400.optionDefaults.rqFullCreditThresholdLevel) ? 'partial' : 'full'] += tally[field.schema] ?? 0
       }
       let rq = numRqType
 

@@ -1,5 +1,5 @@
 import { RSRWrongJudgeTypeError } from '../errors.js'
-import { type GenericMark, type Mark, type JudgeTallyFieldDefinition, type ScoreTally, isClearMark, isUndoMark, type Meta, type EntryResult, type TallyScoresheet, type MarkScoresheet } from '../models/types.js'
+import { type GenericMark, type Mark, type JudgeTallyFieldDefinition, type ScoreTally, isClearMark, isUndoMark, type Meta, type EntryResult, type TallyScoresheet, type MarkScoresheet, type ModelOption, type Options } from '../models/types.js'
 import { type CompetitionEventDefinition } from '../preconfigured/types.js'
 
 export function isObject (x: unknown): x is Record<string, unknown> {
@@ -244,13 +244,77 @@ export function filterParticipatingInAll (results: readonly EntryResult[], compe
   )
 }
 
-// TODO
-// eslint-disable-next-line @typescript-eslint/no-empty-function
-export function validateOptions () {}
+export type OptionProblem = 'unknown' | 'type' | 'enum' | 'min' | 'max' | 'step'
 
-// TODO
-// eslint-disable-next-line @typescript-eslint/no-empty-function
-export function validateCompetitionEventOptions () {}
+export interface OptionIssue {
+  option: string
+  problem: OptionProblem
+}
+
+export interface CompetitionEventOptionIssue extends OptionIssue {
+  competitionEvent: string
+}
+
+function findOptionProblem (declaration: Readonly<ModelOption<string>>, value: unknown): OptionProblem | undefined {
+  switch (declaration.type) {
+    case 'boolean':
+      return typeof value === 'boolean' ? undefined : 'type'
+    case 'string':
+      return typeof value === 'string' ? undefined : 'type'
+    case 'enum':
+      return declaration.enum.includes(value) ? undefined : 'enum'
+    case 'number': {
+      if (typeof value !== 'number' || !Number.isFinite(value)) return 'type'
+      if (declaration.min != null && value < declaration.min) return 'min'
+      if (declaration.max != null && value > declaration.max) return 'max'
+      if (declaration.step != null) {
+        const steps = (value - (declaration.min ?? 0)) / declaration.step
+        // allows for floating point error in decimal steps such as 0.1
+        if (Math.abs(steps - Math.round(steps)) > 1e-9) return 'step'
+      }
+      return undefined
+    }
+  }
+}
+
+/**
+ * Checks option values against the options a model, or one of its judge
+ * types, declares. An option left unset is valid. Models ignore options they
+ * don't declare, and this reports them as unknown, so that a caller storing
+ * options can refuse them.
+ */
+export function validateOptions (declared: Readonly<Array<Readonly<ModelOption<string>>>>, options: Readonly<Options<string>>): OptionIssue[] {
+  const issues: OptionIssue[] = []
+  for (const [option, value] of Object.entries(options)) {
+    if (value === undefined) continue
+    const declaration = declared.find(candidate => candidate.id === option)
+    const problem = declaration == null ? 'unknown' : findOptionProblem(declaration, value)
+    if (problem != null) issues.push({ option, problem })
+  }
+  return issues
+}
+
+/**
+ * Checks an overall's options for each of its competition events against the
+ * overall model's `competitionEventOptions`.
+ */
+export function validateCompetitionEventOptions (declared: Readonly<Array<Readonly<ModelOption<string>>>>, competitionEventOptions: Readonly<Record<string, Readonly<Options<string>>>>): CompetitionEventOptionIssue[] {
+  return Object.entries(competitionEventOptions).flatMap(([competitionEvent, options]) =>
+    validateOptions(declared, options).map(issue => ({ ...issue, competitionEvent }))
+  )
+}
+
+/**
+ * Returns the options with each declared default filled in where the option
+ * is unset, which is how the model scores them.
+ */
+export function applyOptionDefaults <Option extends string> (declared: Readonly<Array<Readonly<ModelOption<Option>>>>, options: Readonly<Options<Option>>): Options<Option> {
+  const resolved: Options<Option> = { ...options }
+  for (const declaration of declared) {
+    if (resolved[declaration.id] === undefined && declaration.default !== undefined) resolved[declaration.id] = declaration.default
+  }
+  return resolved
+}
 
 const cEvtRegex = /^e\.(?<org>[a-z0-9-]+)\.(?<type>fs|sp|oa)\.(?<discipline>sr|dd|wh|ts|xd|lr)\.(?<eventAbbr>[a-z0-9-]+)\.(?<numParticipants>\d+)\.(?<timing>(?:\d+(?:x\d+)?))(?:@(?<version>[a-z0-9-.]+))?$/
 export function parseCompetitionEventDefinition (competitionEvent: string) {

@@ -26,13 +26,22 @@ const Fm1 = 0.05
 const Fm2 = 0.075
 const Fm = 0.1
 
+// the values the model uses for options left unset
+export const optionDefaults = {
+  maxRqGymnasticsPower: 6,
+  maxRqMultiples: 6,
+  maxRqRopeManipulation: 6,
+  maxRqInteractions: 4,
+  rqFullCreditThresholdLevel: 3,
+} as const satisfies Partial<Record<Option, unknown>>
+
 // reqEl
 export function getRqMax (options: Options<Option>) {
   return {
-    rqGymnasticsPower: typeof options.maxRqGymnasticsPower === 'number' ? options.maxRqGymnasticsPower : 6,
-    rqMultiples: typeof options.maxRqMultiples === 'number' ? options.maxRqMultiples : 6,
-    rqRopeManipulation: typeof options.maxRqRopeManipulation === 'number' ? options.maxRqRopeManipulation : 6,
-    rqInteractions: typeof options.maxRqInteractions === 'number' ? options.maxRqInteractions : 4,
+    rqGymnasticsPower: typeof options.maxRqGymnasticsPower === 'number' ? options.maxRqGymnasticsPower : optionDefaults.maxRqGymnasticsPower,
+    rqMultiples: typeof options.maxRqMultiples === 'number' ? options.maxRqMultiples : optionDefaults.maxRqMultiples,
+    rqRopeManipulation: typeof options.maxRqRopeManipulation === 'number' ? options.maxRqRopeManipulation : optionDefaults.maxRqRopeManipulation,
+    rqInteractions: typeof options.maxRqInteractions === 'number' ? options.maxRqInteractions : optionDefaults.maxRqInteractions,
   }
 }
 
@@ -486,7 +495,7 @@ export const difficultyJudgeFactory: (id: string, name: string, opts: { discipli
       if (!matchMeta(scsh.meta, { judgeTypeId: id })) throw new RSRWrongJudgeTypeError(scsh.meta.judgeTypeId, id)
       const tally = normaliseTally(fieldDefinitions, scsh.tally)
       const d = fieldDefinitions.filter(f => f.schema !== 'rep').map(f => (tally[f.schema] ?? 0) * L(levels[f.schema] ?? 0)).reduce((a, b) => a + b, 0)
-      const rq = fieldDefinitions.filter(f => f.schema !== 'rep').map(f => (tally[f.schema] ?? 0) * ((levels[f.schema] ?? 0) < (options.rqFullCreditThresholdLevel as number | undefined ?? 3) ? 0.5 : 1)).reduce((a, b) => a + b, 0)
+      const rq = fieldDefinitions.filter(f => f.schema !== 'rep').map(f => (tally[f.schema] ?? 0) * ((levels[f.schema] ?? 0) < (options.rqFullCreditThresholdLevel as number | undefined ?? optionDefaults.rqFullCreditThresholdLevel) ? 0.5 : 1)).reduce((a, b) => a + b, 0)
 
       const rqType = id.charAt(1).toLocaleUpperCase()
       let maxRqType = 6
@@ -667,12 +676,12 @@ export default {
   id: 'ijru.freestyle.sr@4.0.0',
   name: 'IJRU Single Rope Freestyle v4.0.0',
   options: [
-    { id: 'interactions', name: 'Has Interactions', type: 'boolean' },
-    { id: 'rqFullCreditThresholdLevel', name: 'Required Elements Full Credit Threshold Level', type: 'enum', enum: [0.5, 1, 2, 3, 4, 5, 6, 7, 8] },
-    { id: 'maxRqGymnasticsPower', name: 'Power/Gymnastics Required Elements', type: 'number', min: 0, step: 1 },
-    { id: 'maxRqMultiples', name: 'Multiples Required Elements', type: 'number', min: 0, step: 1 },
-    { id: 'maxRqRopeManipulation', name: 'Rope Manipulation Required Elements', type: 'number', min: 0, step: 1 },
-    { id: 'maxRqInteractions', name: 'Interactions Required Elements', type: 'number', min: 0, step: 1 },
+    { id: 'interactions', name: 'Has Interactions', type: 'boolean', default: false },
+    { id: 'rqFullCreditThresholdLevel', name: 'Required Elements Full Credit Threshold Level', type: 'enum', enum: [0.5, 1, 2, 3, 4, 5, 6, 7, 8], default: optionDefaults.rqFullCreditThresholdLevel },
+    { id: 'maxRqGymnasticsPower', name: 'Power/Gymnastics Required Elements', type: 'number', min: 0, step: 1, default: optionDefaults.maxRqGymnasticsPower },
+    { id: 'maxRqMultiples', name: 'Multiples Required Elements', type: 'number', min: 0, step: 1, default: optionDefaults.maxRqMultiples },
+    { id: 'maxRqRopeManipulation', name: 'Rope Manipulation Required Elements', type: 'number', min: 0, step: 1, default: optionDefaults.maxRqRopeManipulation },
+    { id: 'maxRqInteractions', name: 'Interactions Required Elements', type: 'number', min: 0, step: 1, default: optionDefaults.maxRqInteractions },
   ],
   statusDefinitions: [],
   judges: [presentationJudge, technicalJudgeFactory({ discipline: 'sr' }), difficultyJudgeFactory('Dp', 'Difficulty - Power and Gymnastics', { discipline: 'sr' }), difficultyJudgeFactory('Dm', 'Difficulty - Multiples', { discipline: 'sr' }), difficultyJudgeFactory('Dr', 'Difficulty - Rope Manipulation', { discipline: 'sr' })],

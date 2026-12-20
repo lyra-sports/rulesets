@@ -7,6 +7,9 @@ import { presentationJudge, technicalJudgeFactory } from './ijru.freestyle.sr@4.
 
 export type Option = 'diffTurnerSkillDivisor'
 
+// skills counted for the difficulty turner score, unless the option says otherwise
+const DiffTurnerSkillDivisor = 20
+
 const Fdj = 0.35 / 0.25
 const Fdt = 1
 const Fp = 0.4
@@ -208,7 +211,7 @@ export const difficultyTurnerJudge: JudgeTypeGetter<Option> = options => {
 
       const numSkills = typeof options.diffTurnerSkillDivisor === 'number' && options.diffTurnerSkillDivisor > 0
         ? options.diffTurnerSkillDivisor
-        : 20
+        : DiffTurnerSkillDivisor
 
       let sumScore = 0
       let remaining = numSkills
@@ -266,7 +269,7 @@ export default {
   id: 'ijru.freestyle.dd@4.0.0',
   name: 'IJRU Double Dutch Freestyle v4.0.0',
   options: [
-    { id: 'diffTurnerSkillDivisor', name: 'Difficulty Turner - number of skills counted', type: 'number', min: 0, step: 1 },
+    { id: 'diffTurnerSkillDivisor', name: 'Difficulty Turner - number of skills counted', type: 'number', min: 1, step: 1, default: DiffTurnerSkillDivisor },
   ],
   statusDefinitions: [],
   judges: [presentationJudge, technicalJudgeFactory({ discipline: 'dd' }) as JudgeTypeGetter<Option>, difficultyJumperJudge, difficultyTurnerJudge],

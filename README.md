@@ -47,3 +47,11 @@ For overalls the pipeline is somewhat similar:
 4. Take the result of that calculation and calculate each competition event's
    rankings. (This cannot be cached from the other pipeline)
 5. Take the result of that ranking and calculate the overall rankings.
+
+Models, and some of their judge types, declare the options they take
+(`options`, an overall's `competitionEventOptions` and a judge type's
+`options`), each with its type, bounds and the `default` the model uses when
+the option is unset. An option without a default means something when unset,
+such as no limit. `validateOptions` and `validateCompetitionEventOptions`
+check option values against those declarations, reporting options the model
+doesn't declare as unknown, and `applyOptionDefaults` fills in the defaults.

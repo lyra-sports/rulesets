@@ -203,21 +203,30 @@ export interface ModelOptionBase<Option extends string> {
   name: string
   type: string
 }
+/**
+ * `default` is the value the model uses when the option isn't set. An option
+ * without a default means something when it's left unset, such as no limit.
+ */
 export interface ModelOptionBoolean<Option extends string> extends ModelOptionBase<Option> {
   type: 'boolean'
+  default?: boolean
 }
 export interface ModelOptionString<Option extends string> extends ModelOptionBase<Option> {
   type: 'string'
+  default?: string
 }
 export interface ModelOptionEnum<Option extends string> extends ModelOptionBase<Option> {
   type: 'enum'
   enum: unknown[]
+  default?: unknown
 }
 export interface ModelOptionNumber<Option extends string> extends ModelOptionBase<Option> {
   type: 'number'
   min?: number
   max?: number
+  /** Counted from `min`, or from 0 without one */
   step?: number
+  default?: number
 }
 
 export type ModelOption<Option extends string> = ModelOptionBoolean<Option> | ModelOptionEnum<Option> | ModelOptionNumber<Option> | ModelOptionString<Option>
