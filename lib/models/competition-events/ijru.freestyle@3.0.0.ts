@@ -337,9 +337,9 @@ export default {
   id: 'ijru.freestyle@3.0.0',
   name: 'IJRU Freestyle v3.0.0',
   options: [
-    { id: 'noMusicality', name: 'No Musicality', type: 'boolean' },
+    { id: 'noMusicality', name: 'No Musicality', type: 'boolean', default: false },
     { id: 'discipline', name: 'Discipline', type: 'enum', enum: ['sr', 'dd', 'wh', 'ts', 'xd'] },
-    { id: 'interactions', name: 'Has Interactions', type: 'boolean' },
+    { id: 'interactions', name: 'Has Interactions', type: 'boolean', default: false },
   ],
   statusDefinitions: [],
   judges: [routinePresentationJudge, athletePresentationJudge, requiredElementsJudge, difficultyJudge],

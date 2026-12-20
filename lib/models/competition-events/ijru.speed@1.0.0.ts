@@ -118,8 +118,8 @@ export default {
   id: 'ijru.speed@1.0.0',
   name: 'IJRU Speed v1.0.0',
   options: [
-    { id: 'falseSwitches', name: 'False Switches', type: 'number' },
-    { id: 'deduction', name: 'Deduction per False Start or False Switch (default 10)', type: 'number', min: 0, step: 1 },
+    { id: 'falseSwitches', name: 'False Switches', type: 'number', min: 0, step: 1 },
+    { id: 'deduction', name: 'Deduction per False Start or False Switch', type: 'number', min: 0, step: 1, default: SpeedDed },
   ],
   statusDefinitions: [
     {

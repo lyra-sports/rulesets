@@ -1,5 +1,5 @@
-import { calculateTallyFactory, clampNumber, filterMarkStream, formatFactor, isObject, parseCompetitionEventDefinition, roundTo, roundToCurry, roundToMultiple, simpleReducer } from './helpers.js'
-import type { GenericMark, JudgeMeta, JudgeTallyFieldDefinition, Mark } from '../models/types.js'
+import { applyOptionDefaults, calculateTallyFactory, clampNumber, filterMarkStream, formatFactor, isObject, parseCompetitionEventDefinition, roundTo, roundToCurry, roundToMultiple, simpleReducer, validateCompetitionEventOptions, validateOptions } from './helpers.js'
+import type { GenericMark, JudgeMeta, JudgeTallyFieldDefinition, Mark, ModelOption } from '../models/types.js'
 import assert from 'node:assert'
 import test from 'node:test'
 
@@ -319,6 +319,88 @@ void test('helpers', async t => {
         numParticipants: 4,
         timing: '60',
         version: null,
+      })
+    })
+  })
+
+  const declaredOptions: Array<ModelOption<string>> = [
+    { id: 'interactions', name: 'Has Interactions', type: 'boolean', default: false },
+    { id: 'level', name: 'Level', type: 'enum', enum: [0.5, 1, 2, 3], default: 3 },
+    { id: 'maxRq', name: 'Required Elements', type: 'number', min: 0, max: 8, step: 1, default: 6 },
+    { id: 'factor', name: 'Factor', type: 'number', step: 0.1 },
+    { id: 'name', name: 'Name', type: 'string' },
+  ]
+
+  await t.test('validateOptions', async t => {
+    await t.test('Should accept valid and unset options', () => {
+      assert.deepStrictEqual(validateOptions(declaredOptions, { interactions: true, level: 0.5, maxRq: 8, factor: 0.3, name: 'Grassroots' }), [])
+      assert.deepStrictEqual(validateOptions(declaredOptions, {}), [])
+      assert.deepStrictEqual(validateOptions(declaredOptions, { maxRq: undefined }), [])
+    })
+
+    await t.test('Should report options the model does not declare', () => {
+      assert.deepStrictEqual(validateOptions(declaredOptions, { discipline: 'sr' }), [{ option: 'discipline', problem: 'unknown' }])
+    })
+
+    await t.test('Should report values of the wrong type', () => {
+      assert.deepStrictEqual(validateOptions(declaredOptions, { interactions: 'yes', maxRq: '6', name: 5 }), [
+        { option: 'interactions', problem: 'type' },
+        { option: 'maxRq', problem: 'type' },
+        { option: 'name', problem: 'type' },
+      ])
+      assert.deepStrictEqual(validateOptions(declaredOptions, { interactions: null, maxRq: Number.NaN }), [
+        { option: 'interactions', problem: 'type' },
+        { option: 'maxRq', problem: 'type' },
+      ])
+    })
+
+    await t.test('Should report values outside an enum', () => {
+      assert.deepStrictEqual(validateOptions(declaredOptions, { level: 4 }), [{ option: 'level', problem: 'enum' }])
+      assert.deepStrictEqual(validateOptions(declaredOptions, { level: '3' }), [{ option: 'level', problem: 'enum' }])
+    })
+
+    await t.test('Should report numbers outside their bounds and steps', () => {
+      assert.deepStrictEqual(validateOptions(declaredOptions, { maxRq: -1 }), [{ option: 'maxRq', problem: 'min' }])
+      assert.deepStrictEqual(validateOptions(declaredOptions, { maxRq: 9 }), [{ option: 'maxRq', problem: 'max' }])
+      assert.deepStrictEqual(validateOptions(declaredOptions, { maxRq: 2.5 }), [{ option: 'maxRq', problem: 'step' }])
+      assert.deepStrictEqual(validateOptions(declaredOptions, { factor: 0.25 }), [{ option: 'factor', problem: 'step' }])
+    })
+
+    await t.test('Should count steps from the minimum', () => {
+      const declared: Array<ModelOption<string>> = [{ id: 'odd', name: 'Odd', type: 'number', min: 1, step: 2 }]
+      assert.deepStrictEqual(validateOptions(declared, { odd: 5 }), [])
+      assert.deepStrictEqual(validateOptions(declared, { odd: 4 }), [{ option: 'odd', problem: 'step' }])
+    })
+  })
+
+  await t.test('validateCompetitionEventOptions', async t => {
+    await t.test('Should report issues with the competition event they belong to', () => {
+      assert.deepStrictEqual(validateCompetitionEventOptions(declaredOptions, {
+        'e.ijru.sp.sr.srss.1.30': { maxRq: 2 },
+        'e.ijru.fs.sr.srif.1.75': { maxRq: -2, colour: 'red' },
+      }), [
+        { option: 'maxRq', problem: 'min', competitionEvent: 'e.ijru.fs.sr.srif.1.75' },
+        { option: 'colour', problem: 'unknown', competitionEvent: 'e.ijru.fs.sr.srif.1.75' },
+      ])
+    })
+  })
+
+  await t.test('applyOptionDefaults', async t => {
+    await t.test('Should fill in the defaults of unset options', () => {
+      assert.deepStrictEqual(applyOptionDefaults(declaredOptions, { maxRq: 4, factor: undefined }), {
+        interactions: false,
+        level: 3,
+        maxRq: 4,
+        factor: undefined,
+      })
+    })
+
+    await t.test('Should keep options the model does not declare', () => {
+      assert.deepStrictEqual(applyOptionDefaults(declaredOptions, { discipline: 'sr' }), {
+        discipline: 'sr',
+        interactions: false,
+        level: 3,
+        maxRq: 6,
       })
     })
   })

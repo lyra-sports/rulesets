@@ -1,4 +1,5 @@
-import { type OverallModel, type CompetitionEventModel } from '../lib/models/types.js'
+import { applyOptionDefaults, validateOptions, type OptionIssue } from '../lib/helpers/helpers.js'
+import { type OverallModel, type CompetitionEventModel, type ModelOption } from '../lib/models/types.js'
 import { type Overall, type CompetitionEvent } from '../lib/preconfigured/types.js'
 import { type Ruleset } from '../lib/rulesets/types.js'
 import { cEvtFromPath, globImport } from './generate-lists.js'
@@ -12,6 +13,15 @@ function printError (path: string, message: string) {
 // eslint-disable-next-line @typescript-eslint/no-unused-vars
 function printWarning (path: string, message: string) {
   console.error(`lib/${path}: line 1, col 1, Warning - ${message}`)
+}
+
+function formatIssues (issues: OptionIssue[]) {
+  return issues.map(({ option, problem }) => `${option} (${problem})`).join(', ')
+}
+
+function validateDefaults (path: string, what: string, declared: Readonly<Array<ModelOption<string>>>) {
+  const issues = validateOptions(declared, applyOptionDefaults(declared, {}))
+  if (issues.length > 0) printError(path, `Invalid ${what} defaults: ${formatIssues(issues)}`)
 }
 
 async function run () {
@@ -37,6 +47,31 @@ async function run () {
       const dupes = categoryModels.filter(([_, m]) => m.id === model.id).map(([p]) => `lib/${p}`)
       if (dupes.length > 1) printError(p, `Multiple models with the same ID exists at: ${dupes.join(', ')}`)
     }
+  }
+
+  // validate that declared defaults are valid values of their options
+  for (const [p, model] of Object.entries(cEvtModels)) {
+    validateDefaults(p, 'option', model.options)
+    for (const judge of model.judges) {
+      const judgeType = judge(applyOptionDefaults(model.options, {}))
+      validateDefaults(p, `judge ${judgeType.id} option`, judgeType.options ?? [])
+    }
+  }
+  for (const [p, model] of Object.entries(overallModels)) {
+    validateDefaults(p, 'option', model.options)
+    validateDefaults(p, 'competition event option', model.competitionEventOptions)
+  }
+
+  // validate that preconfigured option values are valid for their model
+  const models = [...Object.values(cEvtModels), ...Object.values(overallModels)]
+  for (const [p, preConf] of [...Object.entries(competitionEvents), ...Object.entries(overalls)]) {
+    const model = models.find(m => m.id === preConf.modelId)
+    if (model == null) {
+      printError(p, `Model ${preConf.modelId} does not exist`)
+      continue
+    }
+    const issues = validateOptions(model.options, preConf.configuredOptions)
+    if (issues.length > 0) printError(p, `Invalid configured options for ${model.id}: ${formatIssues(issues)}`)
   }
 
   // validate that all dependencies exist for preconfigured overalls

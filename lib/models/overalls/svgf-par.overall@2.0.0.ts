@@ -5,6 +5,9 @@ import { type TableHeaderGroup, type OverallModel, type TableDefinitionGetter, t
 type Option = never
 type CompetitionEventOptions = 'name' | 'rankMultiplier' | 'resultMultiplier' | 'normalisationMultiplier'
 
+// a competition event's multiplier, unless its options say otherwise
+const DefaultMultiplier = 1
+
 export const overallTableFactory: TableDefinitionGetter<Option, CompetitionEventOptions> = (options, cEvtOptions) => {
   if (cEvtOptions == null) throw new TypeError('Missing competitionEventOptions argument')
   const groups: TableHeaderGroup[][] = []
@@ -97,9 +100,9 @@ export default {
   options: [],
   competitionEventOptions: [
     { id: 'name', name: 'Name', type: 'string' },
-    { id: 'rankMultiplier', name: 'Rank Multiplier', type: 'number' },
-    { id: 'resultMultiplier', name: 'Result Multiplier', type: 'number' },
-    { id: 'normalisationMultiplier', name: 'Normalisation Multiplier', type: 'number' },
+    { id: 'rankMultiplier', name: 'Rank Multiplier', type: 'number', step: 1, default: DefaultMultiplier },
+    { id: 'resultMultiplier', name: 'Result Multiplier', type: 'number', step: 1, default: DefaultMultiplier },
+    { id: 'normalisationMultiplier', name: 'Normalisation Multiplier', type: 'number', step: 1, default: DefaultMultiplier },
   ],
   statusDefinitions: [],
   resultTable: overallTableFactory,
@@ -124,19 +127,19 @@ export default {
       const R = roundTo(cRes.reduce((acc, curr) =>
         acc + (
           (curr.result.R ?? 0) *
-        (Number.isInteger(competitionEventOptions[curr.meta.competitionEvent]?.resultMultiplier) ? competitionEventOptions[curr.meta.competitionEvent]?.resultMultiplier as number : 1)
+        (Number.isInteger(competitionEventOptions[curr.meta.competitionEvent]?.resultMultiplier) ? competitionEventOptions[curr.meta.competitionEvent]?.resultMultiplier as number : DefaultMultiplier)
         )
       , 0), 4)
       const T = cRes.reduce((acc, curr) =>
         acc + (
           (curr.result.S ?? 0) *
-        (Number.isInteger(competitionEventOptions[curr.meta.competitionEvent]?.rankMultiplier) ? competitionEventOptions[curr.meta.competitionEvent]?.rankMultiplier as number : 1)
+        (Number.isInteger(competitionEventOptions[curr.meta.competitionEvent]?.rankMultiplier) ? competitionEventOptions[curr.meta.competitionEvent]?.rankMultiplier as number : DefaultMultiplier)
         )
       , 0)
       const B = roundTo(cRes.reduce((acc, curr) =>
         acc + (
           (curr.result.N ?? 0) *
-        (Number.isInteger(competitionEventOptions[curr.meta.competitionEvent]?.normalisationMultiplier) ? competitionEventOptions[curr.meta.competitionEvent]?.normalisationMultiplier as number : 1)
+        (Number.isInteger(competitionEventOptions[curr.meta.competitionEvent]?.normalisationMultiplier) ? competitionEventOptions[curr.meta.competitionEvent]?.normalisationMultiplier as number : DefaultMultiplier)
         )
       , 0), 2)
 

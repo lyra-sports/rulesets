@@ -174,7 +174,7 @@ export default {
   id: 'svgf-rh.freestyle@2027',
   name: 'SvGF Rikshoppet Freestyle 2027',
   options: [
-    { id: 'interactions', name: 'Has Interactions', type: 'boolean' },
+    { id: 'interactions', name: 'Has Interactions', type: 'boolean', default: false },
   ],
   statusDefinitions: [],
   judges: [difficultyJudge, presentationJudge],
