@@ -14,6 +14,13 @@ export interface JudgeType<MarkSchema extends string, TallySchema extends string
    */
   name: string
   /**
+   * Options that are set for each judge rather than for the whole competition
+   * event, for example to say whether this judge is one of the judges whose
+   * mistakes count. Pass them to the JudgeTypeGetter together with the
+   * model's options when creating the judge type for that judge.
+   */
+  options?: Readonly<Array<ModelOption<string>>>
+  /**
    * These are the mark types available for the judge type providing the valid
    * mark schemas for this judge type
    */

@@ -3,10 +3,11 @@ import { normaliseTally, matchMeta, roundTo, calculateTallyFactory, createMarkRe
 import type { CompetitionEventModel, JudgeTypeGetter, TableDefinition } from '../types.js'
 import { ijruAverage } from '../../helpers/ijru.js'
 
-type Option = 'falseSwitches'
+type Option = 'falseSwitches' | 'deduction'
 type Status = 'withinThree'
 
-// deduc
+// clicks deducted for each false start or false switch, unless the deduction
+// option says otherwise
 const SpeedDed = 10
 
 // ======
@@ -44,6 +45,7 @@ export const speedJudge: JudgeTypeGetter< Option> = options => {
 
 export const speedHeadJudge: JudgeTypeGetter<Option> = options => {
   const falseSwitches = Number.isSafeInteger(options.falseSwitches) && options.falseSwitches as number > 0 ? options.falseSwitches as number : undefined
+  const deduction = typeof options.deduction === 'number' && Number.isFinite(options.deduction) && options.deduction >= 0 ? options.deduction : SpeedDed
   const fieldDefinitions = [
     {
       schema: 'step',
@@ -84,7 +86,7 @@ export const speedHeadJudge: JudgeTypeGetter<Option> = options => {
         meta: scsh.meta,
         result: {
           a: tally.step ?? 0,
-          m: ((tally.falseStart ?? 0) + (tally.falseSwitch ?? 0)) * SpeedDed,
+          m: ((tally.falseStart ?? 0) + (tally.falseSwitch ?? 0)) * deduction,
         },
         statuses: {},
       }
@@ -117,6 +119,7 @@ export default {
   name: 'IJRU Speed v1.0.0',
   options: [
     { id: 'falseSwitches', name: 'False Switches', type: 'number' },
+    { id: 'deduction', name: 'Deduction per False Start or False Switch (default 10)', type: 'number', min: 0, step: 1 },
   ],
   statusDefinitions: [
     {

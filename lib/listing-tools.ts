@@ -8,7 +8,7 @@ export interface CompetitionEventModelInfo {
   // The formatter is a function and doesn't survive the JSON serialisation
   statusDefinitions: Readonly<Array<Omit<ModelStatus<string>, 'formatter'>>>
   // We can't include fieldDefinitions here since they depend on options
-  judges: Readonly<Array<{ id: string, name: string }>>
+  judges: Readonly<Array<{ id: string, name: string, options?: Readonly<Array<ModelOption<string>>> }>>
 }
 
 export interface OverallModelInfo {
