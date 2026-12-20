@@ -186,6 +186,7 @@ export const ddcPreviewTableHeaders: TableDefinition = {
     { text: 'Turner (ST)', key: 'ST', formatter: roundToCurry(0) },
     { text: 'Expression (SE)', key: 'SE', formatter: roundToCurry(0) },
     { text: 'Staging (SS)', key: 'SS', formatter: roundToCurry(0) },
+    { text: 'Base Score (S)', key: 'Sb', formatter: roundToCurry(0) },
     { text: 'Surprise Bonus (Bs)', key: 'Bs', formatter: roundToCurry(0) },
     { text: 'Mistakes (nm)', key: 'nm', formatter: roundToCurry(0) },
     { text: 'No Mistake Bonus (Bm)', key: 'Bm', formatter: roundToCurry(0) },
@@ -198,10 +199,7 @@ export const ddcPreviewTableHeaders: TableDefinition = {
 
 export const ddcResultTableHeaders: TableDefinition = {
   headers: [
-    { text: 'Jumper', key: 'SJ', color: 'gray', formatter: roundToCurry(0) },
-    { text: 'Turner', key: 'ST', color: 'gray', formatter: roundToCurry(0) },
-    { text: 'Expression', key: 'SE', color: 'gray', formatter: roundToCurry(0) },
-    { text: 'Staging', key: 'SS', color: 'gray', formatter: roundToCurry(0) },
+    { text: 'Base Score', key: 'Sb', color: 'gray', formatter: roundToCurry(0) },
     { text: 'Surprise Bonus', key: 'Bs', color: 'gray', formatter: roundToCurry(0) },
     { text: 'No Mistake Bonus', key: 'Bm', color: 'gray', formatter: roundToCurry(0) },
     { text: 'Deduc', key: 'M', color: 'gray', formatter: roundToCurry(0) },
@@ -221,7 +219,7 @@ export default {
       name: 'Mistake judges',
       formatter: value => ({
         text: `${value as number} of ${mistakeJudgeCount}`,
-        severity: value === mistakeJudgeCount ? 'success' : 'error',
+        severity: value === mistakeJudgeCount ? 'neutral' : 'error',
       }),
     },
     {
@@ -241,7 +239,7 @@ export default {
 
     const raw: Record<string, number> = {}
 
-    let sum = 0
+    raw.Sb = 0
     for (const c of categories) {
       const scores = results
         .filter(r => r.meta.judgeTypeId === c)
@@ -251,7 +249,7 @@ export default {
       raw[`S${c}`] = categorySum
       // plain average for the tie-breaks, not the IJRU averaging rule
       if (scores.length > 0) raw[`a${c}`] = categorySum / scores.length
-      sum += categorySum
+      raw.Sb += categorySum
     }
 
     raw.Bs = results
@@ -273,7 +271,7 @@ export default {
     raw.nm = nm
     raw.M = mistakeDeduction(nm)
     raw.Bm = nm === 0 ? noMistakeBonus : 0
-    raw.R = Math.max(sum + raw.Bs + raw.Bm - raw.M, 0)
+    raw.R = Math.max(raw.Sb + raw.Bs + raw.Bm - raw.M, 0)
 
     return { meta, result: raw, statuses }
   },
