@@ -20,7 +20,6 @@ import eSvgfSpSrSrss1302027 from '../preconfigured/competition-events/svgf/2027/
 import eSvgfSpSrSrtu102027 from '../preconfigured/competition-events/svgf/2027/e.svgf.sp.sr.srtu.1.0@2027.js'
 import eSvgfOaSrIsroRh102027 from '../preconfigured/overalls/svgf/2027/e.svgf.oa.sr.isro-rh.1.0@2027.js'
 import eSvgfOaXdReaa402027 from '../preconfigured/overalls/svgf/2027/e.svgf.oa.xd.reaa.4.0@2027.js'
-import eSvgfOaXdRsaa402027 from '../preconfigured/overalls/svgf/2027/e.svgf.oa.xd.rsaa.4.0@2027.js'
 
 export default {
   id: 'svgf-rh@2027',
@@ -46,7 +45,6 @@ export default {
   ],
   overalls: [
     eSvgfOaSrIsroRh102027,
-    eSvgfOaXdRsaa402027,
     eSvgfOaXdReaa402027,
   ],
   competitionEventModels: [

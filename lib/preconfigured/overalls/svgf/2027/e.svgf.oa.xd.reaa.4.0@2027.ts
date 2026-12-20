@@ -15,5 +15,5 @@ export default partiallyConfigureOverallModel(svgfRhOverall2025, {
     'e.svgf.fs.dd.ddpf-rh.4.75@2027': { name: 'Double Dutch Pair Freestyle' },
   },
   id: 'e.svgf.oa.xd.reaa.4.0@2027',
-  name: 'Rikshoppet 8:an Overall',
+  name: 'Rikshoppet Overall',
 })
