@@ -12,8 +12,6 @@ import eSvgfFsSrSrtfRh4752027 from '../preconfigured/competition-events/svgf/202
 import eSvgfSpDdDdsr44x302027 from '../preconfigured/competition-events/svgf/2027/e.svgf.sp.dd.ddsr.4.4x30@2027.js'
 import eSvgfSpDdDdss3602027 from '../preconfigured/competition-events/svgf/2027/e.svgf.sp.dd.ddss.3.60@2027.js'
 import eSvgfSpSrSrdr22x302027 from '../preconfigured/competition-events/svgf/2027/e.svgf.sp.sr.srdr.2.2x30@2027.js'
-import eSvgfSpSrSrpe22x902027 from '../preconfigured/competition-events/svgf/2027/e.svgf.sp.sr.srpe.2.2x90@2027.js'
-import eSvgfSpSrSrps22x302027 from '../preconfigured/competition-events/svgf/2027/e.svgf.sp.sr.srps.2.2x30@2027.js'
 import eSvgfSpSrSrse11802027 from '../preconfigured/competition-events/svgf/2027/e.svgf.sp.sr.srse.1.180@2027.js'
 import eSvgfSpSrSrsr44x302027 from '../preconfigured/competition-events/svgf/2027/e.svgf.sp.sr.srsr.4.4x30@2027.js'
 import eSvgfSpSrSrss1302027 from '../preconfigured/competition-events/svgf/2027/e.svgf.sp.sr.srss.1.30@2027.js'
@@ -29,9 +27,6 @@ export default {
     eSvgfSpSrSrse11802027,
     eSvgfSpSrSrtu102027,
     eSvgfFsSrSrifRh1752027,
-
-    eSvgfSpSrSrps22x302027,
-    eSvgfSpSrSrpe22x902027,
 
     eSvgfSpSrSrsr44x302027,
     eSvgfSpSrSrdr22x302027,
