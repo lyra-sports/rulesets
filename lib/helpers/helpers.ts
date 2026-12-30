@@ -1,5 +1,5 @@
 import { RSRWrongJudgeTypeError } from '../errors.js'
-import { type GenericMark, type Mark, type JudgeTallyFieldDefinition, type ScoreTally, isClearMark, isUndoMark, type Meta, type EntryResult, type TallyScoresheet, type MarkScoresheet, type ModelOption, type Options } from '../models/types.js'
+import { type GenericMark, type Mark, type JudgeTallyFieldDefinition, type ScoreTally, isClearMark, isUndoMark, type Meta, type EntryResult, type OverallResult, type TableDefinition, type TallyScoresheet, type MarkScoresheet, type ModelOption, type Options } from '../models/types.js'
 import { type CompetitionEventDefinition } from '../preconfigured/types.js'
 
 export function isObject (x: unknown): x is Record<string, unknown> {
@@ -330,4 +330,61 @@ export function parseCompetitionEventDefinition (competitionEvent: string) {
     timing,
     version: version ?? null as string | null,
   }
+}
+
+function pickResultKeys (result: Readonly<Record<string, number>>, allowedKeys: ReadonlySet<string>): Record<string, number> {
+  const picked: Record<string, number> = {}
+  for (const key of Object.keys(result)) {
+    if (allowedKeys.has(key)) picked[key] = result[key]
+  }
+  return picked
+}
+
+/**
+ * Removes properties from each result's `result` (and `componentResults[event].result`
+ * for overall results) that are not displayed by the given table definition.
+ */
+export function scrubForPublic (table: Readonly<TableDefinition>, results: ReadonlyArray<Readonly<EntryResult>>): EntryResult[]
+export function scrubForPublic (table: Readonly<TableDefinition>, results: ReadonlyArray<Readonly<OverallResult>>): OverallResult[]
+export function scrubForPublic (table: Readonly<TableDefinition>, results: ReadonlyArray<Readonly<EntryResult | OverallResult>>): Array<EntryResult | OverallResult>
+export function scrubForPublic (table: Readonly<TableDefinition>, results: ReadonlyArray<Readonly<EntryResult | OverallResult>>): Array<EntryResult | OverallResult> {
+  const topLevelKeys = new Set<string>()
+  const componentKeys = new Map<string, Set<string>>()
+
+  for (const header of table.headers) {
+    if (header.status === true) continue
+    if (header.component != null) {
+      let keys = componentKeys.get(header.component)
+      if (keys == null) {
+        keys = new Set<string>()
+        componentKeys.set(header.component, keys)
+      }
+      keys.add(header.key)
+    } else {
+      topLevelKeys.add(header.key)
+    }
+  }
+
+  const emptySet = new Set<string>()
+  return results.map(entry => {
+    const scrubbedResult = pickResultKeys(entry.result, topLevelKeys)
+    if ('componentResults' in entry) {
+      const scrubbedComponents: Record<string, EntryResult> = {}
+      for (const [cEvt, compEntry] of Object.entries(entry.componentResults)) {
+        scrubbedComponents[cEvt] = {
+          ...compEntry,
+          result: pickResultKeys(compEntry.result, componentKeys.get(cEvt) ?? emptySet),
+        }
+      }
+      return {
+        ...entry,
+        result: scrubbedResult,
+        componentResults: scrubbedComponents,
+      }
+    }
+    return {
+      ...entry,
+      result: scrubbedResult,
+    }
+  })
 }

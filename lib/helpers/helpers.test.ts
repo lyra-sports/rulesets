@@ -1,5 +1,5 @@
-import { applyOptionDefaults, calculateTallyFactory, clampNumber, filterMarkStream, formatFactor, isObject, parseCompetitionEventDefinition, roundTo, roundToCurry, roundToMultiple, simpleReducer, validateCompetitionEventOptions, validateOptions } from './helpers.js'
-import type { GenericMark, JudgeMeta, JudgeTallyFieldDefinition, Mark, ModelOption } from '../models/types.js'
+import { applyOptionDefaults, calculateTallyFactory, clampNumber, filterMarkStream, formatFactor, isObject, parseCompetitionEventDefinition, roundTo, roundToCurry, roundToMultiple, scrubForPublic, simpleReducer, validateCompetitionEventOptions, validateOptions } from './helpers.js'
+import type { EntryResult, GenericMark, JudgeMeta, JudgeTallyFieldDefinition, Mark, ModelOption, OverallResult, TableDefinition } from '../models/types.js'
 import assert from 'node:assert'
 import test from 'node:test'
 
@@ -402,6 +402,67 @@ void test('helpers', async t => {
         level: 3,
         maxRq: 6,
       })
+    })
+  })
+
+  await t.test('scrubForPublic', async t => {
+    await t.test('Should keep only EntryResult fields displayed in the table and ignore status headers', () => {
+      const table: TableDefinition = {
+        headers: [
+          { text: 'Score', key: 'R' },
+          { text: 'Rank', key: 'S' },
+          { text: 'Reskip', key: 'withinThree', status: true },
+        ],
+      }
+      const input: EntryResult[] = [{
+        meta: { entryId: 'e1', participantId: 'p1', competitionEvent: 'e.ijru.sp.sr.srss.1.30@1.0.0' },
+        result: { R: 85, S: 1, withinThree: 99, rawJumps: 85, internalDebug: 12 },
+        statuses: { withinThree: true, dq: false },
+      }]
+
+      const scrubbed = scrubForPublic(table, input)
+      assert.deepStrictEqual(scrubbed, [{
+        meta: { entryId: 'e1', participantId: 'p1', competitionEvent: 'e.ijru.sp.sr.srss.1.30@1.0.0' },
+        result: { R: 85, S: 1 },
+        statuses: { withinThree: true, dq: false },
+      }])
+      assert.deepStrictEqual(input[0].result, { R: 85, S: 1, withinThree: 99, rawJumps: 85, internalDebug: 12 })
+    })
+
+    await t.test('Should scrub top-level and componentResults fields on OverallResult', () => {
+      const cEvt1 = 'e.ijru.sp.sr.srss.1.30@1.0.0' as const
+      const cEvt2 = 'e.ijru.fs.sr.srif.1.75@2.0.0' as const
+      const table: TableDefinition = {
+        headers: [
+          { text: 'Speed Score', key: 'R', component: cEvt1 },
+          { text: 'Rank Sum', key: 'T' },
+          { text: 'Rank', key: 'S' },
+        ],
+      }
+      const input: OverallResult[] = [{
+        meta: { participantId: 'p1' },
+        result: { B: 100, T: 3, S: 1, hidden: 42 },
+        componentResults: {
+          [cEvt1]: {
+            meta: { entryId: 'e1', participantId: 'p1', competitionEvent: cEvt1 },
+            result: { R: 90, S: 2, secret: 7 },
+            statuses: {},
+          },
+          [cEvt2]: {
+            meta: { entryId: 'e2', participantId: 'p1', competitionEvent: cEvt2 },
+            result: { R: 12, D: 1.5 },
+            statuses: {},
+          },
+        },
+        statuses: {},
+      }]
+
+      const scrubbed = scrubForPublic(table, input)
+      assert.deepStrictEqual(scrubbed[0].result, { T: 3, S: 1 })
+      assert.deepStrictEqual(scrubbed[0].componentResults[cEvt1].result, { R: 90 })
+      assert.deepStrictEqual(scrubbed[0].componentResults[cEvt2].result, {})
+      assert.deepStrictEqual(input[0].result, { B: 100, T: 3, S: 1, hidden: 42 })
+      assert.deepStrictEqual(input[0].componentResults[cEvt1].result, { R: 90, S: 2, secret: 7 })
     })
   })
 })

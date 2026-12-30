@@ -10,6 +10,7 @@ export {
   validateOptions,
   validateCompetitionEventOptions,
   applyOptionDefaults,
+  scrubForPublic,
 } from './helpers/helpers.js'
 export type { OptionProblem, OptionIssue, CompetitionEventOptionIssue } from './helpers/helpers.js'
 export * from './errors.js'
